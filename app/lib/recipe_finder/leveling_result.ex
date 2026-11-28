@@ -34,14 +34,40 @@ defmodule WowForeverRecipeFinder.LevelingResult do
   Still worth crafting at the given skill level for leveling — both
   learnable (`skill >= pattern.skill`) and not yet turned green (per
   the visitor's own explicit "stop once it's green" preference; see
-  `SkillUpBands.worth_crafting_at?/2`). `false` (never a fabricated
-  yes) when the recipe has no known skill-up band at all.
+  `SkillUpBands.worth_crafting_at?/2`), and not a cooldown-limited
+  recipe (see `has_cooldown?/1`). `false` (never a fabricated yes) when
+  the recipe has no known skill-up band at all.
   """
   @spec still_useful_at?(t(), non_neg_integer()) :: boolean()
   def still_useful_at?(%__MODULE__{pattern: %{skill_up_bands: nil}}, _skill), do: false
 
-  def still_useful_at?(%__MODULE__{pattern: %{skill: learned_at, skill_up_bands: bands}}, skill),
-    do: skill >= learned_at and SkillUpBands.worth_crafting_at?(bands, skill)
+  def still_useful_at?(
+        %__MODULE__{pattern: %{skill: learned_at, skill_up_bands: bands} = pattern},
+        skill
+      ),
+      do:
+        not has_cooldown?(pattern) and skill >= learned_at and
+          SkillUpBands.worth_crafting_at?(bands, skill)
+
+  @doc """
+  Whether this recipe is limited by a real-game cooldown that makes
+  "craft it N times in one sitting" meaningless — never recommended for
+  leveling no matter how good its margin looks, since `expected_crafts`
+  assumes the recipe can be crafted on demand.
+
+  **A name-based heuristic, not captured data — no source in this app
+  tracks per-recipe cooldowns at all.** Alchemy's `Transmute: X`
+  recipes all share WoW's "Transmutation Mastery" cooldown (one
+  transmute per day); this is stable, well-documented Classic-era game
+  knowledge with no known exception, confirmed against this app's own
+  real catalog (exactly the 13 `Transmute:`-prefixed Alchemy patterns,
+  nothing else in any profession matches). Still an inference about
+  game mechanics, not a verified per-recipe data point — see
+  docs/PRD.md § 7.13 for the explicit scope this was checked against.
+  """
+  @spec has_cooldown?(Pattern.t()) :: boolean()
+  def has_cooldown?(%Pattern{name: "Transmute: " <> _}), do: true
+  def has_cooldown?(%Pattern{}), do: false
 
   @doc """
   Estimated crafts needed to go from `from_skill` through `to_skill`

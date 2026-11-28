@@ -120,6 +120,17 @@ defmodule WowForeverRecipeFinder.ProfessionLevelingTest do
       refute LevelingResult.still_useful_at?(result_with_bands(10, grey: 50), 60)
     end
 
+    test "a cooldown-limited recipe is never available, no matter its band" do
+      p = pattern(wowhead_id: 1, name: "Transmute: Arcanite", skill: 10, bands: [grey: 300])
+
+      lr = %LevelingResult{
+        pattern: p,
+        profit_result: %WowForeverRecipeFinder.ProfitResult{pattern: p, missing_data_reasons: []}
+      }
+
+      refute LevelingResult.still_useful_at?(lr, 50)
+    end
+
     test "stops at green (the leveling page's own stricter, visitor-chosen cutoff), not grey" do
       assert LevelingResult.still_useful_at?(result_with_bands(10, green: 40, grey: 50), 39)
       refute LevelingResult.still_useful_at?(result_with_bands(10, green: 40, grey: 50), 40)
@@ -227,6 +238,22 @@ defmodule WowForeverRecipeFinder.ProfessionLevelingTest do
           missing_data_reasons: []
         }
       }
+    end
+
+    test "excludes a cooldown-limited recipe even if it's the clear sold/day winner" do
+      results = [
+        leveling_result(
+          wowhead_id: 1,
+          name: "Transmute: Arcanite",
+          sold_per_day: 1000.0,
+          profit: 500
+        ),
+        leveling_result(wowhead_id: 2, name: "Craftable on demand", sold_per_day: 1.0, profit: 1)
+      ]
+
+      assert Enum.map(ProfessionLeveling.candidates_at(results, 50), & &1.pattern.name) == [
+               "Craftable on demand"
+             ]
     end
 
     test "excludes a result that loses money even if it sells fastest" do
@@ -448,6 +475,39 @@ defmodule WowForeverRecipeFinder.ProfessionLevelingTest do
 
       assert Enum.map(path, &{&1.from_skill, &1.to_skill, &1.result && &1.result.pattern.name}) ==
                [{1, 9, "Only Option"}, {10, 10, nil}]
+    end
+  end
+
+  describe "LevelingResult.has_cooldown?/1" do
+    test "matches every real Transmute pattern in this app's own Alchemy catalog" do
+      for name <- [
+            "Transmute: Iron to Gold",
+            "Transmute: Mithril to Truesilver",
+            "Transmute: Air to Fire",
+            "Transmute: Arcanite",
+            "Transmute: Earth to Life",
+            "Transmute: Earth to Water",
+            "Transmute: Fire to Earth",
+            "Transmute: Legionite",
+            "Transmute: Life to Earth",
+            "Transmute: Undeath to Water",
+            "Transmute: Water to Air",
+            "Transmute: Water to Undeath",
+            "Transmute: Elemental Fire"
+          ] do
+        p = pattern(wowhead_id: 1, name: name, skill: 1)
+        assert LevelingResult.has_cooldown?(p), "expected #{inspect(name)} to be flagged"
+      end
+    end
+
+    test "never matches a name that merely mentions transmute elsewhere, or a normal recipe" do
+      refute LevelingResult.has_cooldown?(
+               pattern(wowhead_id: 1, name: "Flask of Transmutation", skill: 1)
+             )
+
+      refute LevelingResult.has_cooldown?(
+               pattern(wowhead_id: 1, name: "White Linen Shirt", skill: 1)
+             )
     end
   end
 
