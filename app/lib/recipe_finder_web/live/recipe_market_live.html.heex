@@ -103,6 +103,17 @@
 
   <% filtered = RecipeMarketFilter.apply(@results, @filter) %>
   <% visible = Enum.take(filtered, page_size()) %>
+  <% pins =
+    if @world_map, do: RecipeMarketMapPlacement.location_pins(@results, @world_map), else: [] %>
+  <% pin_ids_by_wowhead_id = RecipeMarketMapPlacement.pin_ids_by_wowhead_id(pins) %>
+  <% checked_pin_ids =
+    MapSet.new(
+      for pin <- pins,
+          entry <- pin.entries,
+          entry.result.market_item.wowhead_id in @selected_item_ids,
+          do: pin.id
+    ) %>
+  <% checked_pins = Enum.filter(pins, &(&1.id in checked_pin_ids)) %>
   <form id="filter-form" phx-change="filter_changed">
     <div class="rf-filterbar">
       <input
@@ -119,6 +130,16 @@
             value={source}
             checked={MapSet.member?(@filter.sources, source)}
           /> {source_label(source)}
+        </label>
+      <% end %>
+      <%= for method <- known_acquire_methods() do %>
+        <label>
+          <input
+            type="checkbox"
+            name="filter[acquire_methods][]"
+            value={method}
+            checked={MapSet.member?(@filter.acquire_methods, method)}
+          /> {String.capitalize(method)}
         </label>
       <% end %>
     </div>
@@ -138,10 +159,14 @@
       <table class="rf-table">
         <thead>
           <tr>
+            <th></th>
             <th>Recipe</th>
             <th>Teaches</th>
             <th>Source</th>
-            <th>Acquire</th>
+            <th>Method</th>
+            <th class={th_class(@filter, :cost)} phx-click="sort_by" phx-value-field="cost">
+              Cost{sort_indicator(@filter, :cost)}
+            </th>
             <th
               class={th_class(@filter, :sold_per_day)}
               phx-click="sort_by"
@@ -159,6 +184,14 @@
             <th class={th_class(@filter, :price)} phx-click="sort_by" phx-value-field="price">
               Price{sort_indicator(@filter, :price)}
             </th>
+            <th
+              class={th_class(@filter, :profit)}
+              phx-click="sort_by"
+              phx-value-field="profit"
+              title="(Price after the 5% AH cut) minus the gold acquire cost — blank whenever either side is unknown, never a guess."
+            >
+              Profit{sort_indicator(@filter, :profit)}
+            </th>
             <th></th>
           </tr>
           <tr class="rf-table-filter-row">
@@ -166,6 +199,15 @@
             <td></td>
             <td></td>
             <td></td>
+            <td></td>
+            <td>
+              <input
+                type="text"
+                name="filter[max_cost_copper]"
+                placeholder="max"
+                value={@filter.max_cost_copper}
+              />
+            </td>
             <td>
               <input
                 type="text"
@@ -184,12 +226,26 @@
               />
             </td>
             <td></td>
+            <td></td>
           </tr>
         </thead>
-        <tbody>
+        <tbody id="recipe-market-table-body" phx-hook="WritRowHover">
           <%= for r <- visible do %>
-            <% {kind, label} = acquire_cost(r.market_item) %>
-            <tr>
+            <% {kind, label} = acquire_cost_cell(r.market_item) %>
+            <tr data-pin-id={
+              Enum.join(Map.get(pin_ids_by_wowhead_id, r.market_item.wowhead_id, []), " ")
+            }>
+              <td class="rf-writ-select">
+                <input
+                  type="checkbox"
+                  phx-click="toggle_item_selection"
+                  phx-value-id={r.market_item.wowhead_id}
+                  checked={r.market_item.wowhead_id in @selected_item_ids}
+                />
+                <%= if (n = selection_number(@selected_item_ids, r.market_item.wowhead_id)) do %>
+                  <span class="rf-writ-number">{n}</span>
+                <% end %>
+              </td>
               <td>
                 <a
                   class="rf-item-name"
@@ -206,6 +262,9 @@
                   <span class="rf-source-pill">{to_string(r.market_item.source)}</span>
                 <% end %>
               </td>
+              <td>
+                <span class="rf-source-pill">{acquire_method_label(r.market_item)}</span>
+              </td>
               <td class={kind == :pending && "rf-muted"}>
                 <%= if kind == :pending do %>
                   <span class="rf-source-pill" title="This item hasn't been captured yet.">
@@ -218,6 +277,13 @@
               <td class="num">{format_number(r.sold_per_day)}</td>
               <td class="num rf-muted">{format_pct(r.sale_confidence_pct)}</td>
               <td class="num">{format_copper(r.price_copper)}</td>
+              <td class={[
+                "num",
+                r.profit_copper && r.profit_copper > 0 && "rf-profit-pos",
+                r.profit_copper && r.profit_copper <= 0 && "rf-profit-neg"
+              ]}>
+                {format_copper(r.profit_copper)}
+              </td>
               <td class="num">
                 <%= if r.market_item.locations != [] do %>
                   <button
@@ -237,6 +303,223 @@
     </div>
   </form>
 </div>
+
+<%= if @world_map do %>
+  <button
+    type="button"
+    class="rf-map-fab"
+    phx-click="toggle_map_panel"
+    aria-label="Recipe market route map"
+    title="Recipe market route map"
+  >
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"
+        stroke="var(--accent)"
+        stroke-width="2"
+        stroke-linejoin="round"
+      />
+      <path d="M9 4v14M15 6v14" stroke="var(--accent)" stroke-width="2" />
+    </svg>
+  </button>
+
+  <%= if @map_open? do %>
+    <% selected = selected_pin(pins, @selected_pin_id) %>
+    <div class="rf-map-popup">
+      <div class="rf-map-popup-header">
+        <strong>Recipe Market Route Map</strong>
+        <button
+          type="button"
+          class="rf-shopping-popup-close"
+          phx-click="toggle_map_panel"
+          aria-label="Close"
+        >
+          &times;
+        </button>
+      </div>
+
+      <div class="rf-map-layout">
+        <div class="rf-map-card">
+          <div class="rf-map-tools">
+            <button
+              type="button"
+              phx-click={
+                JS.dispatch("rf:map-show-view",
+                  to: "#rf-recipe-market-map",
+                  detail: %{view_box: full_view_box()}
+                )
+              }
+            >
+              Full map
+            </button>
+            <button
+              :for={continent <- @world_map.continents}
+              type="button"
+              phx-click={
+                JS.dispatch("rf:map-show-view",
+                  to: "#rf-recipe-market-map",
+                  detail: %{view_box: rect_view_box(continent.rect)}
+                )
+              }
+            >
+              {continent_label(continent.key)}
+            </button>
+          </div>
+          <div class="rf-map-zoom">
+            <button type="button" data-zoom="in" title="Zoom in">+</button>
+            <button type="button" data-zoom="out" title="Zoom out">−</button>
+          </div>
+          <%= if @selected_item_ids != [] do %>
+            <div class="rf-map-total-rep">
+              <strong>{format_copper(
+                RecipeMarket.total_acquire_cost_copper(
+                  for r <- @results,
+                      r.market_item.wowhead_id in @selected_item_ids,
+                      do: r.market_item
+                )
+              )}</strong>
+              total cost if you buy all of them (items with no known gold cost excluded)
+            </div>
+          <% end %>
+
+          <svg
+            id="rf-recipe-market-map"
+            class="rf-writ-map"
+            phx-hook="WritMap"
+            viewBox={full_view_box()}
+            xmlns="http://www.w3.org/2000/svg"
+            role="img"
+            aria-label="World map of recipe market vendor/drop/quest NPCs"
+          >
+            <g id="rf-recipe-market-map-base" phx-update="ignore">
+              <path
+                :for={continent <- @world_map.continents}
+                class="rf-map-land"
+                fill-rule="evenodd"
+                d={svg_path(continent.land)}
+              />
+              <path
+                :for={zone <- @world_map.zones}
+                class="rf-map-zone"
+                fill-rule="evenodd"
+                d={svg_path(zone.polygons)}
+              >
+                <title :if={zone.name}>{zone.name}</title>
+              </path>
+              <text
+                :for={zone <- @world_map.zones}
+                :if={zone.name && zone.label}
+                x={elem(zone.label, 0)}
+                y={elem(zone.label, 1)}
+                class="rf-map-zone-label"
+              >
+                {zone.name}
+              </text>
+            </g>
+            <g id="rf-map-pins">
+              <g
+                :for={pin <- pins}
+                id={"wm-pin-#{pin.id}"}
+                class={[
+                  "rf-map-pin",
+                  pin.id in checked_pin_ids && "checked",
+                  @selected_pin_id == pin.id && "viewing"
+                ]}
+                transform={"translate(#{pin.x} #{pin.y})"}
+                phx-click="select_pin"
+                phx-value-id={pin.id}
+              >
+                <title>{pin_title(pin)} · {length(pin.entries)} item(s)</title>
+                <g class="rf-map-scaled">
+                  <circle :if={@selected_pin_id == pin.id} r="14.4" class="rf-map-pin-ring" />
+                  <circle r="9" class="rf-map-pin-dot" />
+                  <text class="rf-map-pin-count">{length(pin.entries)}</text>
+                  <circle
+                    :if={:alliance in pin.friendly_to}
+                    cx="-6.75"
+                    cy="-7.2"
+                    r="2.9"
+                    class="rf-map-faction alliance"
+                  />
+                  <circle
+                    :if={:horde in pin.friendly_to}
+                    cx="6.75"
+                    cy="-7.2"
+                    r="2.9"
+                    class="rf-map-faction horde"
+                  />
+                </g>
+              </g>
+            </g>
+          </svg>
+        </div>
+
+        <div class="rf-map-panel">
+          <%= if selected do %>
+            <div class="rf-map-panel-head">
+              <button type="button" class="rf-forget-link" phx-click="clear_pin">← Checked items</button>
+              <h3>{pin_title(selected)}</h3>
+              <div class="rf-muted">
+                {zone_name(selected.zone_id, @world_map)}
+                <%= if waypoint_cmd = RecipeMarketMapPlacement.waypoint_command(selected, @world_map) do %>
+                  <span
+                    id={"route-waypoint-copy-#{selected.id}"}
+                    phx-hook="CopyButton"
+                    data-copy={waypoint_cmd}
+                    title="Copy waypoint (TomTom)"
+                  >
+                    <button type="button" class="rf-copy-btn">{waypoint_cmd}</button>
+                  </span>
+                <% end %>
+              </div>
+            </div>
+            <div class="rf-map-panel-list">
+              <div :for={entry <- selected.entries} class="rf-map-panel-writ">
+                {entry.result.market_item.display_name}
+              </div>
+            </div>
+          <% else %>
+            <div class="rf-map-panel-head">
+              <h3>{length(checked_pins)} checked item(s) on the map</h3>
+              <%= if @selected_item_ids != [] do %>
+                <div>
+                  <strong>{format_copper(
+                    RecipeMarket.total_acquire_cost_copper(
+                      for r <- @results,
+                          r.market_item.wowhead_id in @selected_item_ids,
+                          do: r.market_item
+                    )
+                  )}</strong>
+                  total cost if you buy all of them
+                </div>
+              <% end %>
+              <div class="rf-muted">
+                <%= if checked_pins == [] do %>
+                  Check a recipe's row in the table (or hover one) to see where to get it.
+                <% else %>
+                  Click a pin to see its recipes.
+                <% end %>
+              </div>
+            </div>
+            <div class="rf-map-panel-list">
+              <div
+                :for={pin <- checked_pins}
+                class="rf-map-panel-row"
+                phx-click="select_pin"
+                phx-value-id={pin.id}
+              >
+                <strong>{pin_title(pin)}</strong>
+                <span class="rf-muted">
+                  {zone_name(pin.zone_id, @world_map)} · {length(pin.entries)} item(s)
+                </span>
+              </div>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  <% end %>
+<% end %>
 
 <%= if @locations_for do %>
   <div class="rf-shopping-popup">

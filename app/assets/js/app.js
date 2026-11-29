@@ -265,17 +265,25 @@ Hooks.WritMap = {
 // listener on the table body rather than one per row.
 Hooks.WritRowHover = {
   mounted() {
+    // A row's own pin ids — space-separated, since a Writs row always
+    // has exactly one hand-in (one id) but a Recipe Market row can
+    // have several locations (several ids) sharing the one hover.
+    this.pinIds = (row) => row.dataset.pinId.split(/\s+/).filter(Boolean)
     this.onOver = (e) => {
       const row = e.target.closest("tr[data-pin-id]")
       if (!row || !row.dataset.pinId) return
-      const pin = document.getElementById(`wm-pin-${row.dataset.pinId}`)
-      if (pin) pin.classList.add("hovered")
+      this.pinIds(row).forEach((id) => {
+        const pin = document.getElementById(`wm-pin-${id}`)
+        if (pin) pin.classList.add("hovered")
+      })
     }
     this.onOut = (e) => {
       const row = e.target.closest("tr[data-pin-id]")
       if (!row || !row.dataset.pinId) return
-      const pin = document.getElementById(`wm-pin-${row.dataset.pinId}`)
-      if (pin) pin.classList.remove("hovered")
+      this.pinIds(row).forEach((id) => {
+        const pin = document.getElementById(`wm-pin-${id}`)
+        if (pin) pin.classList.remove("hovered")
+      })
     }
     this.el.addEventListener("mouseover", this.onOver)
     this.el.addEventListener("mouseout", this.onOut)

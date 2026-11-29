@@ -61,4 +61,41 @@ defmodule WowForeverRecipeFinder.RecipeMarketItem do
           capture_status: capture_status(),
           locations: [RecipeMarketLocation.t()]
         }
+
+  @type acquire_method :: :gold | :currency | :item | :free | :pending
+
+  @doc """
+  The *kind* of acquisition this item is known for, independent of
+  whether a gold-equivalent cost is known for it (see
+  `acquire_cost_copper/1` for that) — used for the Method filter
+  checkboxes and column, same priority order the Acquire column's own
+  display logic already used: a known gold price always wins, then a
+  currency cost, then an item barter, then a confirmed-free drop/quest
+  source. Everything else (never looked up, or looked up and found
+  nothing) is `:pending` — a single coarse bucket for filtering; the
+  page's own display text keeps the finer-grained `capture_status`
+  reasons, this never collapses those for display, only for filtering.
+  """
+  @spec acquire_method(t()) :: acquire_method()
+  def acquire_method(%__MODULE__{vendor_price_copper: v}) when is_integer(v), do: :gold
+  def acquire_method(%__MODULE__{vendor_currency_cost: cc}) when cc != [], do: :currency
+  def acquire_method(%__MODULE__{vendor_item_cost: ic}) when ic != [], do: :item
+  def acquire_method(%__MODULE__{source: source}) when source in [:drop, :quest], do: :free
+  def acquire_method(%__MODULE__{}), do: :pending
+
+  @doc """
+  The acquisition cost in gold terms — the vendor's own gold price
+  when there is one, `0` for a confirmed-free drop/quest source, and
+  `nil` whenever the only known cost is a currency/item barter (no
+  gold-equivalent value is known for those) or nothing was ever
+  captured. Never a fabricated number.
+  """
+  @spec acquire_cost_copper(t()) :: non_neg_integer() | nil
+  def acquire_cost_copper(%__MODULE__{} = item) do
+    case acquire_method(item) do
+      :gold -> item.vendor_price_copper
+      :free -> 0
+      _unknown_gold_value -> nil
+    end
+  end
 end

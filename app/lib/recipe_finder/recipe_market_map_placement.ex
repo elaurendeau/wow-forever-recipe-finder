@@ -58,6 +58,40 @@ defmodule WowForeverRecipeFinder.RecipeMarketMapPlacement do
     |> Enum.sort_by(&(&1.npc_name || ""))
   end
 
+  @doc """
+  Every pin id a given item (by `wowhead_id`) appears on — a plain
+  list, not a single id like `WritMapPlacement.pin_id_by_writ_id/1`,
+  since one recipe market item can have several locations (and so
+  several pins), unlike a writ's single hand-in. Used to flash every
+  one of an item's pins at once when its table row is hovered/checked
+  (see assets/js/app.js's `WritRowHover` hook, generalized to accept a
+  space-separated list of ids for this reuse).
+  """
+  @spec pin_ids_by_wowhead_id([pin()]) :: %{optional(pos_integer()) => [String.t()]}
+  def pin_ids_by_wowhead_id(pins) do
+    for pin <- pins,
+        entry <- pin.entries,
+        reduce: %{} do
+      acc ->
+        wowhead_id = entry.result.market_item.wowhead_id
+        Map.update(acc, wowhead_id, [pin.id], &[pin.id | &1])
+    end
+  end
+
+  @doc ~S|The TomTom-style waypoint for a pin, e.g. "/way Dustwallow Marsh 40.8 28" — `nil` when the pin's zone isn't on this map (shouldn't happen for a placed pin, but never a fabricated command).|
+  @spec waypoint_command(pin(), WorldMap.t()) :: String.t() | nil
+  def waypoint_command(pin, world_map) do
+    case zone_name(pin.zone_id, world_map) do
+      nil -> nil
+      zone -> "/way #{zone} #{format_coord(pin.way_x)} #{format_coord(pin.way_y)}"
+    end
+  end
+
+  defp format_coord(value) when is_float(value) and value == trunc(value),
+    do: Integer.to_string(trunc(value))
+
+  defp format_coord(value), do: :erlang.float_to_binary(value * 1.0, [:compact, decimals: 1])
+
   @doc "A zone's own display name, from the world map's own zone list — `nil` for a zone id the map has no entry for."
   @spec zone_name(integer() | nil, WorldMap.t()) :: String.t() | nil
   def zone_name(nil, _world_map), do: nil

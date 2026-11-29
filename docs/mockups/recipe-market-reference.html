@@ -106,6 +106,45 @@
   .source-pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
   .muted-cell { color: var(--muted); }
   .pending-cell { color: var(--muted); font-style: italic; }
+  .profit-pos { color: var(--good); font-weight: 600; }
+  .profit-neg { color: var(--bad); font-weight: 600; }
+
+  .writ-select { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .writ-number {
+    display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
+    border-radius: 50%; background: var(--accent); color: var(--accent-fg); font-size: 11px;
+    font-weight: 700; font-family: var(--font-mono); flex-shrink: 0;
+  }
+
+  .map-fab {
+    position: fixed; right: 24px; bottom: 24px; width: 48px; height: 48px; border-radius: 50%;
+    background: var(--surface-2); border: 1px solid var(--accent); cursor: pointer; display: flex;
+    align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.4); z-index: 60;
+  }
+  /* A floating panel, not a full-screen modal — the table stays visible and hoverable
+     beside/behind it, so hovering a row can flash its pin on the map. */
+  .map-popup {
+    display: none;
+    position: fixed; top: 84px; right: 24px; width: min(820px, 58vw); height: min(680px, calc(100vh - 120px));
+    background: var(--surface); border: 1px solid var(--accent);
+    border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.5); padding: 16px 18px 18px;
+    flex-direction: column; gap: 12px; z-index: 65;
+  }
+  .map-popup.open { display: flex; }
+  .map-popup-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  .map-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; }
+  .map-card {
+    position: relative; background: #0f1622; border: 1px solid var(--border); border-radius: 10px;
+    display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12.5px;
+    text-align: center; padding: 20px;
+  }
+  .map-tools { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; }
+  .map-tools button { background: rgba(22,22,30,.92); border: 1px solid var(--border); color: var(--fg); font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 7px; cursor: pointer; }
+  .map-panel { overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+  .map-panel-row { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 6px; margin-bottom: 4px; cursor: pointer; }
+  .map-panel-row:hover { background: var(--surface-2); }
+  .map-total-cost { font-size: 13px; margin-bottom: 8px; }
+  .map-total-cost strong { color: var(--accent); font-family: var(--font-display); }
 
   .shopping-popup {
     position: fixed; right: 24px; bottom: 24px; width: 380px; max-width: calc(100vw - 48px); max-height: 70vh;
@@ -161,7 +200,7 @@
     a known "free" source) — alongside its own current Auction House price, so you can spot ones
     worth buying cheap and reselling, or farming/questing for and selling outright.
     <span class="source-pill-note" title="No vendor gold price or NPC/mob/quest-giver location existed anywhere in this app's data until this capture — TSM's own export never tracks either. Drop-sourced recipes (567) were deliberately not looked up: they have no gold cost and no single location to capture.">acquisition data is a real, separate capture — not every item has it</span>
-    <span class="source-pill-note" title="This page doesn't render an interactive map yet — clicking Locations shows every known NPC/zone and a copyable /way waypoint instead, the same format the Writs map's own copy button uses.">locations: /way waypoints, not map pins yet</span>
+    <span class="source-pill-note" title="Checking a row's checkbox adds every one of its pins to the route map (bottom-right) — the same selection-and-pin model as the Writs map, generalized for items that can have several locations.">check rows to build a route on the map</span>
   </div>
 
   <div class="side-toggle" id="basisToggle">
@@ -176,6 +215,11 @@
       <label><input type="checkbox" checked> vendor</label>
       <label><input type="checkbox" checked> drop</label>
       <label><input type="checkbox" checked> quest</label>
+      <label><input type="checkbox" checked> Gold</label>
+      <label><input type="checkbox" checked> Currency</label>
+      <label><input type="checkbox" checked> Item</label>
+      <label><input type="checkbox" checked> Free</label>
+      <label><input type="checkbox" checked> Pending</label>
     </div>
 
     <div class="stats" style="margin: 12px 0;">
@@ -189,20 +233,25 @@
       <table>
         <thead>
           <tr>
+            <th></th>
             <th>Recipe</th>
             <th>Teaches</th>
             <th>Source</th>
-            <th>Acquire</th>
+            <th>Method</th>
+            <th class="num">Cost</th>
             <th class="num">Sold/day ▼</th>
             <th class="num">Confidence</th>
             <th class="num">Price</th>
+            <th class="num" title="(Price after the 5% AH cut) minus the gold acquire cost — blank whenever either side is unknown.">Profit</th>
             <th></th>
           </tr>
           <tr class="filter-row">
-            <td></td><td></td><td></td><td></td>
+            <td></td><td></td><td></td><td></td><td></td>
+            <td class="num"><input type="text" placeholder="max"></td>
             <td class="num"><input type="text" placeholder="min"></td>
             <td></td>
             <td class="num"><input type="text" placeholder="min"></td>
+            <td></td>
             <td></td>
           </tr>
         </thead>
@@ -221,26 +270,55 @@
   <div class="shopping-list-groups" id="locationsGroups"></div>
 </div>
 
+<button type="button" class="map-fab" id="mapFab" aria-label="Recipe market route map" title="Recipe market route map">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z" stroke="#cf9a35" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M9 4v14M15 6v14" stroke="#cf9a35" stroke-width="2"/>
+  </svg>
+</button>
+
+<div class="map-popup" id="mapPopup">
+  <div class="map-popup-header">
+    <strong>Recipe Market Route Map</strong>
+    <button type="button" class="shopping-popup-close" id="mapPopupClose" aria-label="Close">&times;</button>
+  </div>
+  <div class="map-layout">
+    <div class="map-card">
+      <div class="map-tools">
+        <button type="button">Full map</button>
+        <button type="button">Kalimdor</button>
+        <button type="button">Eastern Kingdoms</button>
+      </div>
+      real vector world map (zones/continents from priv/world_map/world_map_vectors.json) — pannable/zoomable,
+      schematic only in this mockup. Reuses the Writs map's own pan/zoom JS hook unchanged; only checked
+      recipes' pins show, same "nothing by default" rule as the Writs map.
+    </div>
+    <div class="map-panel" id="mapPanel"></div>
+  </div>
+</div>
+
 <script>
   const ROWS = [
     {
       name: "Pattern: Red Linen Vest", teaches: "Red Linen Vest (Tailoring, skill 47)",
-      source: "drop", acquire: { kind: "text", label: "Drop — no gold cost" },
-      sold: "0.600", confidence: "92%", price: "2g 10s 0c",
+      source: "drop", method: "Free", cost: { kind: "muted", label: "No gold cost (loot)" },
+      sold: "0.600", confidence: "92%", price: "2g 10s 0c", profit: "2g 0s 0c",
       locations: [],
     },
     {
       name: "Formula: Enchant Weapon — Fiery Weapon", teaches: "Enchant Weapon — Fiery Weapon (Enchanting, skill 150)",
-      source: "vendor", acquire: { kind: "price", label: "1g 50s 0c" },
-      sold: "2.400", confidence: "88%", price: "4g 75s 0c",
+      source: "vendor", method: "Gold", cost: { kind: "price", label: "1g 50s 0c" },
+      sold: "2.400", confidence: "88%", price: "4g 75s 0c", profit: "3g 1s 25c",
+      npc: "Ogunaro Wolfrunner", zone: "Orgrimmar",
       locations: [
         { npc: "Ogunaro Wolfrunner", faction: "horde", zone: "Orgrimmar", price: "1g 50s 0c", quest: null, way: "/way Orgrimmar 44 60" },
       ],
     },
     {
       name: "Recipe: Elixir of Minor Defense", teaches: "Elixir of Minor Defense (Alchemy, skill 15)",
-      source: "vendor", acquire: { kind: "currency", label: "35 × Merchant's Favor" },
-      sold: "1.100", confidence: "75%", price: "95s 0c",
+      source: "vendor", method: "Currency", cost: { kind: "text", label: "35 × Merchant's Favor" },
+      sold: "1.100", confidence: "75%", price: "95s 0c", profit: null,
+      npc: "Lauren Bayn", zone: "Stormwind City",
       locations: [
         { npc: "Lauren Bayn", faction: "alliance", zone: "Stormwind City", price: null, quest: null, way: "/way Stormwind City 65 32" },
         { npc: "Lilith Ravensun", faction: "horde", zone: "Undercity", price: null, quest: null, way: "/way Undercity 70 55" },
@@ -248,32 +326,45 @@
     },
     {
       name: "Plans: Dwarven Hand Cannon", teaches: "Dwarven Hand Cannon (Engineering, skill 155)",
-      source: "quest", acquire: { kind: "pending", label: "Not captured yet" },
-      sold: "0.150", confidence: "40%", price: "3g 20s 0c",
+      source: "quest", method: "Pending", cost: { kind: "pending", label: "Not captured yet" },
+      sold: "0.150", confidence: "40%", price: "3g 20s 0c", profit: null,
       locations: [],
     },
   ];
 
-  function acquireCell(acquire) {
-    if (acquire.kind === "pending") {
-      return `<span class="source-pill" title="This item hasn't been captured yet.">${acquire.label}</span>`;
+  const checked = new Set();
+
+  function costCell(cost) {
+    if (cost.kind === "pending") {
+      return `<span class="source-pill" title="This item hasn't been captured yet.">${cost.label}</span>`;
     }
-    if (acquire.kind === "price") return acquire.label;
-    if (acquire.kind === "currency") return acquire.label;
-    return `<span class="muted-cell">${acquire.label}</span>`;
+    if (cost.kind === "muted") return `<span class="muted-cell">${cost.label}</span>`;
+    return cost.label;
+  }
+
+  function profitCell(profit) {
+    if (!profit) return `<td class="num">—</td>`;
+    const neg = profit.startsWith("-");
+    return `<td class="num ${neg ? "profit-neg" : "profit-pos"}">${profit}</td>`;
   }
 
   function render() {
     const tbody = document.getElementById("tableBody");
     tbody.innerHTML = ROWS.map((row, i) => `
       <tr>
+        <td class="writ-select">
+          <input type="checkbox" data-check="${i}" ${checked.has(i) ? "checked" : ""}>
+          ${checked.has(i) ? `<span class="writ-number">${[...checked].indexOf(i) + 1}</span>` : ""}
+        </td>
         <td><a class="item-name" href="#" title="Opens the item's Wowhead page — not wired up in this mockup">${row.name}</a></td>
         <td class="muted-cell">${row.teaches}</td>
         <td><span class="source-pill">${row.source}</span></td>
-        <td class="${row.acquire.kind === "pending" ? "pending-cell" : ""}">${acquireCell(row.acquire)}</td>
+        <td><span class="source-pill">${row.method}</span></td>
+        <td class="${row.cost.kind === "pending" ? "pending-cell" : ""}">${costCell(row.cost)}</td>
         <td class="num">${row.sold}</td>
         <td class="num muted-cell">${row.confidence}</td>
         <td class="num">${row.price}</td>
+        ${profitCell(row.profit)}
         <td class="num">
           ${row.locations.length ? `<button type="button" class="side-chip" data-row="${i}">Locations (${row.locations.length})</button>` : ""}
         </td>
@@ -282,6 +373,14 @@
 
     tbody.querySelectorAll("button[data-row]").forEach((btn) => {
       btn.addEventListener("click", () => openLocations(ROWS[Number(btn.dataset.row)]));
+    });
+    tbody.querySelectorAll("input[data-check]").forEach((box) => {
+      box.addEventListener("change", (e) => {
+        const i = Number(e.target.dataset.check);
+        if (e.target.checked) checked.add(i); else checked.delete(i);
+        render();
+        renderMapPanel();
+      });
     });
 
     document.getElementById("shownCount").textContent = ROWS.length;
@@ -311,6 +410,38 @@
     document.getElementById("locationsPopup").hidden = true;
   });
 
+  function renderMapPanel() {
+    const panel = document.getElementById("mapPanel");
+    const checkedRows = [...checked].map((i) => ROWS[i]).filter((r) => r.npc);
+
+    if (checkedRows.length === 0) {
+      panel.innerHTML = `
+        <div class="item-sub" style="margin-bottom: 8px;">0 checked item(s) on the map</div>
+        <div class="muted-cell">Check a recipe's row in the table (or hover one) to see where to get it.</div>
+      `;
+      return;
+    }
+
+    panel.innerHTML = `
+      <div class="item-sub" style="margin-bottom: 8px;">${checkedRows.length} checked item(s) on the map · click one to see its recipes</div>
+      <div class="map-total-cost"><strong>3g 1s 25c</strong> total cost if you buy all of them (items with no known gold cost excluded)</div>
+      ${checkedRows.map((r) => `<div class="map-panel-row"><strong>${r.npc}</strong><span class="muted-cell">${r.zone} · 1 item</span></div>`).join("")}
+      <div class="mock-note" style="margin-top: 10px;">
+        Only checked recipes show a pin — nothing else is on the map by default. Hovering a row in the
+        table (not shown interactive in this mockup) blinks that recipe's pin(s) instead of adding
+        them permanently, same as the Writs map.
+      </div>
+    `;
+  }
+
+  document.getElementById("mapFab").addEventListener("click", () => {
+    document.getElementById("mapPopup").classList.toggle("open");
+    document.getElementById("locationsPopup").hidden = true;
+  });
+  document.getElementById("mapPopupClose").addEventListener("click", () => {
+    document.getElementById("mapPopup").classList.remove("open");
+  });
+
   document.getElementById("basisToggle").addEventListener("click", (e) => {
     const chip = e.target.closest(".side-chip");
     if (!chip || !chip.closest("#basisToggle")) return;
@@ -319,6 +450,7 @@
   });
 
   render();
+  renderMapPanel();
 </script>
 </body>
 </html>

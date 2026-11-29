@@ -21,8 +21,14 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
     ProfitComputation,
     RecipeMarket,
     RecipeMarketFilter,
+    RecipeMarketItem,
     RecipeMarketMapPlacement
   }
+
+  # The whole populated canvas minus Wowhead's dead left margin — same
+  # constant as WritsLive's own, see docs/DATA_SOURCES.md § Wowhead
+  # WoW Forever World Map.
+  @full_view_box "8192 0 36352 37888"
 
   @impl true
   def mount(_params, _session, socket) do
@@ -41,7 +47,14 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
         filter: RecipeMarketFilter.default_criteria(),
         price_basis: ProfitComputation.default_price_basis(),
         world_map: world_map,
-        locations_for: nil
+        locations_for: nil,
+        # Route-building selection, mirroring WritsLive's own — an
+        # ordered list (not a MapSet), since the order is the source
+        # of the number shown next to each checked row, deliberately
+        # session-only (not persisted like the uploaded snapshot).
+        selected_item_ids: [],
+        map_open?: false,
+        selected_pin_id: nil
       )
       |> recompute_results()
       |> allow_upload(:tsm_export, accept: ~w(.lua), max_entries: 1, max_file_size: 20_000_000)
@@ -92,7 +105,14 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
   def handle_event("clear_snapshot", _params, socket) do
     socket =
       socket
-      |> assign(price_snapshot: nil, captured_at: nil, upload_error: nil)
+      |> assign(
+        price_snapshot: nil,
+        captured_at: nil,
+        upload_error: nil,
+        selected_item_ids: [],
+        map_open?: false,
+        selected_pin_id: nil
+      )
       |> recompute_results()
       |> push_event("clear_snapshot", %{})
 
@@ -122,8 +142,10 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
       |> Map.merge(%{
         search: Map.get(params, "search", socket.assigns.filter.search),
         sources: MapSet.new(Map.get(params, "sources", [])),
+        acquire_methods: MapSet.new(Map.get(params, "acquire_methods", [])),
         min_sold_per_day: parse_float(Map.get(params, "min_sold_per_day")),
-        min_price_copper: parse_int(Map.get(params, "min_price_copper"))
+        min_price_copper: parse_int(Map.get(params, "min_price_copper")),
+        max_cost_copper: parse_int(Map.get(params, "max_cost_copper"))
       })
 
     {:noreply, assign(socket, filter: filter)}
@@ -149,11 +171,51 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
     wowhead_id = String.to_integer(wowhead_id_str)
     result = Enum.find(socket.assigns.results, &(&1.market_item.wowhead_id == wowhead_id))
 
-    {:noreply, assign(socket, locations_for: result)}
+    # Only one floating panel at a time, same rule as the map's own
+    # toggle below — otherwise they can stack and cover each other.
+    {:noreply, assign(socket, locations_for: result, map_open?: false)}
   end
 
   def handle_event("close_locations", _params, socket) do
     {:noreply, assign(socket, locations_for: nil)}
+  end
+
+  # Builds the route selection — checking an item's row adds every one
+  # of its known pins to the map (an item can have several locations,
+  # unlike a writ's single hand-in). Mirrors WritsLive's own
+  # `toggle_writ_selection`, including the append-not-prepend order
+  # (first checked = #1, same as `selection_number/2` below).
+  def handle_event("toggle_item_selection", %{"id" => id_str}, socket) do
+    id = String.to_integer(id_str)
+    selected = socket.assigns.selected_item_ids
+
+    selected = if id in selected, do: List.delete(selected, id), else: selected ++ [id]
+
+    {:noreply, assign(socket, selected_item_ids: selected)}
+  end
+
+  def handle_event("clear_selection", _params, socket) do
+    {:noreply, assign(socket, selected_item_ids: [])}
+  end
+
+  def handle_event("toggle_map_panel", _params, socket) do
+    open? = not socket.assigns.map_open?
+
+    socket =
+      assign(socket,
+        map_open?: open?,
+        locations_for: if(open?, do: nil, else: socket.assigns.locations_for)
+      )
+
+    {:noreply, socket}
+  end
+
+  def handle_event("select_pin", %{"id" => id}, socket) do
+    {:noreply, assign(socket, selected_pin_id: id)}
+  end
+
+  def handle_event("clear_pin", _params, socket) do
+    {:noreply, assign(socket, selected_pin_id: nil)}
   end
 
   defp load_export(socket, export_text, captured_at, saved_realm) do
@@ -222,6 +284,7 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
 
   defp known_sources, do: RecipeMarketFilter.known_sources()
   defp source_label(source), do: String.capitalize(source)
+  defp known_acquire_methods, do: RecipeMarketFilter.known_acquire_methods()
 
   # LiveView's connected-mount diff for the unfiltered 1,502-row table
   # takes several seconds for the client to apply (confirmed via
@@ -247,37 +310,45 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
 
   defp profession_label(slug), do: slug |> String.capitalize()
 
-  # The cheapest known gold price always wins if present; otherwise a
-  # known currency/item barter cost (Merchant's Favor named by its own
-  # verified wowhead_id — see MerchantFavorFormula's own doc — any
-  # other currency/item shown by its raw id, never guessed); otherwise
-  # a real "no gold cost" fact for drop/quest sources; otherwise a
-  # pending label naming exactly why, per `capture_status` — never a
-  # fabricated "free" for something simply not looked up yet.
-  defp acquire_cost(market_item) do
-    cond do
-      market_item.vendor_price_copper ->
+  # The Acquire column used to be one cell mixing two different
+  # questions — "how" (gold/currency/item/free/pending) and "how much"
+  # — which left no single numeric field to filter/sort the Cost
+  # column by. Split in two: `acquire_method_label/1` is the coarse
+  # "how" (also `RecipeMarketItem.acquire_method/1`'s own filter
+  # category), `acquire_cost_cell/1` is the specific value/detail —
+  # never collapsing the fine-grained `capture_status` reasons the old
+  # single cell already distinguished.
+  defp acquire_method_label(market_item) do
+    case RecipeMarketItem.acquire_method(market_item) do
+      :gold -> "Gold"
+      :currency -> "Currency"
+      :item -> "Item"
+      :free -> "Free"
+      :pending -> "Pending"
+    end
+  end
+
+  defp acquire_cost_cell(market_item) do
+    case RecipeMarketItem.acquire_method(market_item) do
+      :gold ->
         {:price, format_copper(market_item.vendor_price_copper)}
 
-      market_item.vendor_currency_cost != [] ->
+      :currency ->
         {:text, Enum.map_join(market_item.vendor_currency_cost, ", ", &currency_label/1)}
 
-      market_item.vendor_item_cost != [] ->
+      :item ->
         {:text, Enum.map_join(market_item.vendor_item_cost, ", ", &item_cost_label/1)}
 
-      market_item.source == :drop ->
-        {:muted, "Loot — no gold cost"}
+      :free ->
+        {:muted, free_cost_label(market_item.source)}
 
-      market_item.source == :quest ->
-        {:muted, "Quest reward — no gold cost"}
-
-      market_item.capture_status == :captured ->
-        {:muted, "No seller found"}
-
-      true ->
+      :pending ->
         {:pending, capture_status_label(market_item.capture_status)}
     end
   end
+
+  defp free_cost_label(:drop), do: "No gold cost (loot)"
+  defp free_cost_label(:quest), do: "No gold cost (quest)"
 
   # Merchant's Favor (wowhead_id 3402) is the one currency this app
   # already has a verified name for — see MerchantFavorFormula's own
@@ -340,4 +411,52 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
   defp format_coord(value), do: :erlang.float_to_binary(value * 1.0, [:compact, decimals: 1])
 
   defp zone_name(zone_id, world_map), do: RecipeMarketMapPlacement.zone_name(zone_id, world_map)
+
+  # Everything below here is the interactive map — SVG path/view-box
+  # formatting and pin/panel lookups, all pure view-formatting per
+  # docs/CODE_STYLE.md's Humble Object rule, mirroring WritsLive's own
+  # map helpers (see its own doc for why these live here and not in a
+  # context module: no business logic, just drawing).
+
+  defp full_view_box, do: @full_view_box
+
+  defp rect_view_box({{x1, y1}, {x2, y2}}), do: "#{x1} #{y1} #{x2 - x1} #{y2 - y1}"
+
+  defp continent_label("kalimdor"), do: "Kalimdor"
+  defp continent_label("eastern-kingdoms"), do: "Eastern Kingdoms"
+  defp continent_label("zephras-isle"), do: "Zephras Isle"
+  defp continent_label(key), do: String.capitalize(key)
+
+  defp svg_path(polygons) do
+    Enum.map_join(polygons, " ", fn rings -> Enum.map_join(rings, " ", &ring_path/1) end)
+  end
+
+  defp ring_path([]), do: ""
+
+  defp ring_path([{x0, y0} | rest]) do
+    "M#{fmt_coord(x0)} #{fmt_coord(y0)}" <>
+      Enum.map_join(rest, "", fn {x, y} -> " L#{fmt_coord(x)} #{fmt_coord(y)}" end) <> " Z"
+  end
+
+  defp fmt_coord(n) when is_integer(n), do: Integer.to_string(n)
+  defp fmt_coord(n), do: :erlang.float_to_binary(n * 1.0, decimals: 1)
+
+  defp pin_title(%{npc_name: nil}), do: "Unknown NPC"
+  defp pin_title(%{npc_name: name}), do: name
+
+  # The pin currently open in the side panel, or nil — looked up by id
+  # each render rather than carried as a full pin in the socket so a
+  # filter change that drops a pin's last item also drops the panel.
+  defp selected_pin(_pins, nil), do: nil
+  defp selected_pin(pins, id), do: Enum.find(pins, &(&1.id == id))
+
+  # The little number shown next to a checked row's checkbox — nil
+  # (not rendered) for an item that isn't selected at all. Same rule
+  # as WritsLive's own `selection_number/2`.
+  defp selection_number(selected_item_ids, wowhead_id) do
+    case Enum.find_index(selected_item_ids, &(&1 == wowhead_id)) do
+      nil -> nil
+      index -> index + 1
+    end
+  end
 end

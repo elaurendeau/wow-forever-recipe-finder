@@ -16,6 +16,7 @@ defmodule WowForeverRecipeFinder.RecipeMarketTest do
       display_name: Keyword.get(opts, :display_name, "Recipe: Test"),
       source: Keyword.get(opts, :source, :vendor),
       vendor_price_copper: Keyword.get(opts, :vendor_price_copper),
+      vendor_currency_cost: Keyword.get(opts, :vendor_currency_cost, []),
       capture_status: Keyword.get(opts, :capture_status, :captured)
     }
   end
@@ -87,6 +88,49 @@ defmodule WowForeverRecipeFinder.RecipeMarketTest do
       result = RecipeMarket.compute_result(item, snap, :recent, %{2 => [pattern("Other")]})
 
       assert result.patterns == []
+    end
+
+    test "profit is (price after the 5% AH cut) minus the gold acquire cost" do
+      item = market_item(wowhead_id: 1, vendor_price_copper: 1000)
+      snap = snapshot([{1, nil, 1900}])
+
+      result = RecipeMarket.compute_result(item, snap, :recent, %{})
+
+      # round(1900 * 0.95) - 1000 = 1805 - 1000 = 805
+      assert result.profit_copper == 805
+    end
+
+    test "profit for a free (drop/quest) item is the full post-cut sale price" do
+      item = market_item(wowhead_id: 1, source: :drop, vendor_price_copper: nil)
+      snap = snapshot([{1, nil, 1900}])
+
+      result = RecipeMarket.compute_result(item, snap, :recent, %{})
+
+      assert result.profit_copper == 1805
+    end
+
+    test "nil profit, never a fabricated number, when only a currency cost is known" do
+      item =
+        market_item(
+          wowhead_id: 1,
+          vendor_price_copper: nil,
+          vendor_currency_cost: [%{currency_id: 3402, amount: 35}]
+        )
+
+      snap = snapshot([{1, nil, 1900}])
+
+      result = RecipeMarket.compute_result(item, snap, :recent, %{})
+
+      assert result.profit_copper == nil
+    end
+
+    test "nil profit when the AH price itself is unknown, regardless of acquire cost" do
+      item = market_item(wowhead_id: 1, vendor_price_copper: 1000)
+      snap = snapshot([])
+
+      result = RecipeMarket.compute_result(item, snap, :recent, %{})
+
+      assert result.profit_copper == nil
     end
   end
 end

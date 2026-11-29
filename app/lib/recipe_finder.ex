@@ -53,6 +53,7 @@ defmodule WowForeverRecipeFinder do
         RecipeMarket,
         RecipeMarketCatalogSeeder,
         RecipeMarketFilter,
-        RecipeMarketMapPlacement
+        RecipeMarketMapPlacement,
+        RecipeMarketItem
       ] ++ test_only_exports
 end

@@ -13,7 +13,20 @@ defmodule WowForeverRecipeFinder.RecipeMarket do
   the two, not duplicating either.
   """
 
-  alias WowForeverRecipeFinder.{PriceSnapshot, ProfitComputation, RecipeMarketResult}
+  alias WowForeverRecipeFinder.{
+    PriceSnapshot,
+    ProfitComputation,
+    RecipeMarketItem,
+    RecipeMarketResult
+  }
+
+  # The standard WoW/Classic cut taken on a successful auction sale —
+  # same rate and same point of application (only on the sell side)
+  # as `ProfitComputation`'s own `@ah_cut_pct`; duplicated rather than
+  # shared since the two modules' profit shapes differ enough (this
+  # one has no per-unit "crafts" multiplier) that a shared helper
+  # would need its own indirection for no real gain.
+  @ah_cut_pct 0.05
 
   @doc """
   Every recipe market item, joined against `snapshot` for its own
@@ -60,12 +73,40 @@ defmodule WowForeverRecipeFinder.RecipeMarket do
       price_copper: price,
       sold_per_day: sold_per_day,
       sale_confidence_pct: confidence,
+      profit_copper: profit_copper(price, RecipeMarketItem.acquire_cost_copper(market_item)),
       patterns: Map.get(patterns_by_wowhead_id, market_item.wowhead_id, [])
     }
   end
 
+  @doc """
+  The sum of every checked item's own known gold acquire cost, for the
+  map panel's "total cost if you buy all of them" line — same spirit
+  as `WritShoppingList.total_reputation/2`. Items with no known gold
+  cost (a currency/item barter, or simply unknown) are skipped rather
+  than treated as free — `nil` would misrepresent "no total" as "free,"
+  so the sum only ever reflects the items it could actually price.
+  """
+  @spec total_acquire_cost_copper([RecipeMarketItem.t()]) :: non_neg_integer()
+  def total_acquire_cost_copper(market_items) do
+    market_items
+    |> Enum.map(&RecipeMarketItem.acquire_cost_copper/1)
+    |> Enum.reject(&is_nil/1)
+    |> Enum.sum()
+  end
+
   defp price_for_basis(%{price_copper: v}, :region_avg), do: v
   defp price_for_basis(%{recent_value_copper: v}, :recent), do: v
+
+  # (price after the 5% AH cut) - acquire cost — `nil` whenever either
+  # side is, never a fabricated number from an unpriced currency/item
+  # cost (`acquire_cost_copper/1` already returns `nil` for those) or
+  # an unseen AH price.
+  defp profit_copper(price, acquire_cost)
+       when is_integer(price) and is_integer(acquire_cost) do
+    round(price * (1 - @ah_cut_pct)) - acquire_cost
+  end
+
+  defp profit_copper(_price, _acquire_cost), do: nil
 
   # Every pattern across every profession whose own recipe_cost_item
   # matches a market item's wowhead_id — almost always one hit, never

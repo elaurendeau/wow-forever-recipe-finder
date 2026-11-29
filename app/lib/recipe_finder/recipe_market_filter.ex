@@ -6,24 +6,29 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   docs/PRD.md § 7.14.
   """
 
-  alias WowForeverRecipeFinder.RecipeMarketResult
+  alias WowForeverRecipeFinder.{RecipeMarketItem, RecipeMarketResult}
 
   @known_sources ~w(vendor drop quest)
+  @known_acquire_methods ~w(gold currency item free pending)
 
   @type criteria :: %{
           optional(:search) => String.t(),
           optional(:sources) => MapSet.t(String.t()),
+          optional(:acquire_methods) => MapSet.t(String.t()),
           optional(:min_sold_per_day) => float() | nil,
           optional(:min_price_copper) => non_neg_integer() | nil,
-          optional(:sort_by) => :price | :sold_per_day | :confidence,
+          optional(:max_cost_copper) => non_neg_integer() | nil,
+          optional(:sort_by) => :price | :sold_per_day | :confidence | :cost | :profit,
           optional(:sort_dir) => :asc | :desc
         }
 
   @default_criteria %{
     search: "",
     sources: MapSet.new(@known_sources),
+    acquire_methods: MapSet.new(@known_acquire_methods),
     min_sold_per_day: nil,
     min_price_copper: nil,
+    max_cost_copper: nil,
     sort_by: :price,
     sort_dir: :desc
   }
@@ -34,6 +39,10 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   @doc "Every source category a recipe market item can have, for rendering the filter checkboxes."
   @spec known_sources() :: [String.t()]
   def known_sources, do: @known_sources
+
+  @doc "Every acquisition-method category a recipe market item can have, for rendering the filter checkboxes."
+  @spec known_acquire_methods() :: [String.t()]
+  def known_acquire_methods, do: @known_acquire_methods
 
   @spec apply([RecipeMarketResult.t()], criteria()) :: [RecipeMarketResult.t()]
   def apply(results, criteria) do
@@ -47,8 +56,13 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   defp matches?(%RecipeMarketResult{} = result, criteria) do
     search_match?(result, criteria.search) and
       source_match?(result, criteria.sources) and
+      acquire_method_match?(result, criteria.acquire_methods) and
       threshold_match?(result.sold_per_day, criteria.min_sold_per_day) and
-      threshold_match?(result.price_copper, criteria.min_price_copper)
+      threshold_match?(result.price_copper, criteria.min_price_copper) and
+      max_threshold_match?(
+        RecipeMarketItem.acquire_cost_copper(result.market_item),
+        criteria.max_cost_copper
+      )
   end
 
   defp search_match?(_result, ""), do: true
@@ -64,6 +78,9 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   defp source_match?(%RecipeMarketResult{market_item: %{source: source}}, sources),
     do: MapSet.member?(sources, to_string(source))
 
+  defp acquire_method_match?(%RecipeMarketResult{market_item: item}, acquire_methods),
+    do: MapSet.member?(acquire_methods, to_string(RecipeMarketItem.acquire_method(item)))
+
   # A threshold that isn't set never excludes a row. A row missing the
   # underlying value (nil) is excluded once a threshold IS set —
   # showing it would silently misrepresent an unknown value as passing
@@ -71,6 +88,13 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   defp threshold_match?(_value, nil), do: true
   defp threshold_match?(nil, _threshold), do: false
   defp threshold_match?(value, threshold), do: value >= threshold
+
+  # The Cost filter is a ceiling ("show me what I can afford"), not a
+  # floor like the others above — same semantics as Writs' own
+  # "Max cost" filter.
+  defp max_threshold_match?(_value, nil), do: true
+  defp max_threshold_match?(nil, _threshold), do: false
+  defp max_threshold_match?(value, threshold), do: value <= threshold
 
   # Always sorts the composite key ascending — "descending" is
   # achieved by negating the value inside the key, specifically so
@@ -94,4 +118,8 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   defp field_value(%RecipeMarketResult{price_copper: v}, :price), do: v
   defp field_value(%RecipeMarketResult{sold_per_day: v}, :sold_per_day), do: v
   defp field_value(%RecipeMarketResult{sale_confidence_pct: v}, :confidence), do: v
+  defp field_value(%RecipeMarketResult{profit_copper: v}, :profit), do: v
+
+  defp field_value(%RecipeMarketResult{market_item: item}, :cost),
+    do: RecipeMarketItem.acquire_cost_copper(item)
 end

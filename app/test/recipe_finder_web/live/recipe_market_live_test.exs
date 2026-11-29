@@ -95,6 +95,91 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLiveTest do
     refute html =~ "rf-shopping-popup"
   end
 
+  test "Method/Cost columns and the Profit column, computed from price and acquire cost", %{
+    conn: conn
+  } do
+    {:ok, view, html} = live(conn, ~p"/recipe-market")
+
+    # Before any upload: Method/Cost render from captured data alone,
+    # Profit is blank (no AH price yet to compute it from).
+    assert html =~ "Gold"
+    assert html =~ "10s 0c"
+
+    html = upload_tsm_export(view)
+
+    # item 9304: round(1900 * 0.95) - 1000 = 805 copper = 8s 5c
+    assert html =~ "8s 5c"
+  end
+
+  test "checking a recipe's row adds a numbered badge and marks its pin checked on the map", %{
+    conn: conn
+  } do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    html =
+      view
+      |> element("input[type=checkbox][phx-value-id='9304']")
+      |> render_click()
+
+    assert html =~ ~r/<span class="rf-writ-number">1<\/span>/
+
+    html = view |> element(".rf-map-fab") |> render_click()
+
+    assert html =~ "1 checked item(s) on the map"
+    assert html =~ ~r/class="rf-map-pin checked"/
+  end
+
+  test "clicking a checked pin shows its recipe(s) and a copyable /way command", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    view |> element("input[type=checkbox][phx-value-id='9304']") |> render_click()
+    view |> element(".rf-map-fab") |> render_click()
+
+    html = view |> element("g.rf-map-pin") |> render_click()
+
+    assert html =~ "Test Vendor"
+    assert html =~ "Pattern: Later Robe"
+    assert html =~ ~r/data-copy="\/way Durotar 50 50"/
+  end
+
+  test "opening Locations closes an open map popup, and vice versa", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    html = view |> element(".rf-map-fab") |> render_click()
+    assert html =~ ~s(class="rf-map-popup")
+
+    html = view |> element("button[phx-value-wowhead_id='9304']") |> render_click()
+    refute html =~ ~s(class="rf-map-popup")
+    assert html =~ ~s(class="rf-shopping-popup")
+
+    html = view |> element(".rf-map-fab") |> render_click()
+    refute html =~ ~s(class="rf-shopping-popup")
+    assert html =~ ~s(class="rf-map-popup")
+  end
+
+  test "acquire method filter", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    html =
+      view
+      |> form("#filter-form", %{filter: %{acquire_methods: ["pending"]}})
+      |> render_change()
+
+    assert html =~ "Recipe: Uncaptured Item"
+    refute html =~ "Pattern: Later Robe"
+  end
+
+  test "cost filter is a ceiling — a gold-priced item over it is excluded", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    html =
+      view
+      |> form("#filter-form", %{filter: %{max_cost_copper: "500"}})
+      |> render_change()
+
+    refute html =~ "Pattern: Later Robe"
+  end
+
   test "search filters by recipe name", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/recipe-market")
 
