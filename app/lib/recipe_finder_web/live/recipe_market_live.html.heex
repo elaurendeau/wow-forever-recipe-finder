@@ -480,7 +480,7 @@
             </div>
           <% else %>
             <div class="rf-map-panel-head">
-              <h3>{length(checked_pins)} checked item(s) on the map</h3>
+              <h3>{length(@selected_item_ids)} checked item(s) on the map</h3>
               <%= if @selected_item_ids != [] do %>
                 <div>
                   <strong>{format_copper(
@@ -550,7 +550,17 @@
           </div>
           <div class="rf-shopping-list-line">
             <span>{zone_name(location.zone_id, @world_map) || "Unknown zone"}</span>
-            <span class="rf-muted">{format_copper(location.price_copper)}</span>
+            <span>
+              <span class="rf-muted">{format_copper(location.price_copper)}</span>
+              <%= if location.limited_stock do %>
+                <span
+                  class="rf-source-pill"
+                  title="This vendor's stock of this item is capped and restocks over time (Wowhead's own 'Limited Supply' tag) — it can sell out. The exact restock interval wasn't captured."
+                >
+                  Limited stock
+                </span>
+              <% end %>
+            </span>
           </div>
           <%= if location.quest_name do %>
             <div class="rf-shopping-list-line">

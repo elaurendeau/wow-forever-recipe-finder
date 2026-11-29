@@ -95,6 +95,28 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLiveTest do
     refute html =~ "rf-shopping-popup"
   end
 
+  test "a limited-stock location shows a pill next to its price, an unlimited one doesn't", %{
+    conn: conn
+  } do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    html =
+      view
+      |> element("button[phx-value-wowhead_id='9304']")
+      |> render_click()
+
+    assert html =~ "Test Vendor"
+    assert html =~ "Unlimited Vendor"
+
+    [test_vendor_block, unlimited_vendor_block] =
+      html
+      |> String.split("rf-shopping-group-header")
+      |> Enum.drop(1)
+
+    assert test_vendor_block =~ "Limited stock"
+    refute unlimited_vendor_block =~ "Limited stock"
+  end
+
   test "Method/Cost columns and the Profit column, computed from price and acquire cost", %{
     conn: conn
   } do
@@ -135,7 +157,7 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLiveTest do
     view |> element("input[type=checkbox][phx-value-id='9304']") |> render_click()
     view |> element(".rf-map-fab") |> render_click()
 
-    html = view |> element("g.rf-map-pin") |> render_click()
+    html = view |> element("g[id='wm-pin-npc-42']") |> render_click()
 
     assert html =~ "Test Vendor"
     assert html =~ "Pattern: Later Robe"

@@ -19,6 +19,19 @@
           "quest_id": null,
           "quest_name": null,
           "price_copper": 1000,
+          "limited_stock": true,
+          "friendly_to": ["horde"],
+          "role": []
+        },
+        {
+          "npc_id": 43,
+          "npc_name": "Unlimited Vendor",
+          "zone_id": 14,
+          "way_x": 60.0,
+          "way_y": 60.0,
+          "quest_id": null,
+          "quest_name": null,
+          "price_copper": 1050,
           "limited_stock": false,
           "friendly_to": ["horde"],
           "role": []

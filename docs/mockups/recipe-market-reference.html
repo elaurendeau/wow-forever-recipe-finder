@@ -311,7 +311,7 @@
       sold: "2.400", confidence: "88%", price: "4g 75s 0c", profit: "3g 1s 25c",
       npc: "Ogunaro Wolfrunner", zone: "Orgrimmar",
       locations: [
-        { npc: "Ogunaro Wolfrunner", faction: "horde", zone: "Orgrimmar", price: "1g 50s 0c", quest: null, way: "/way Orgrimmar 44 60" },
+        { npc: "Ogunaro Wolfrunner", faction: "horde", zone: "Orgrimmar", price: "1g 50s 0c", quest: null, way: "/way Orgrimmar 44 60", limited: true },
       ],
     },
     {
@@ -320,8 +320,8 @@
       sold: "1.100", confidence: "75%", price: "95s 0c", profit: null,
       npc: "Lauren Bayn", zone: "Stormwind City",
       locations: [
-        { npc: "Lauren Bayn", faction: "alliance", zone: "Stormwind City", price: null, quest: null, way: "/way Stormwind City 65 32" },
-        { npc: "Lilith Ravensun", faction: "horde", zone: "Undercity", price: null, quest: null, way: "/way Undercity 70 55" },
+        { npc: "Lauren Bayn", faction: "alliance", zone: "Stormwind City", price: null, quest: null, way: "/way Stormwind City 65 32", limited: false },
+        { npc: "Lilith Ravensun", faction: "horde", zone: "Undercity", price: null, quest: null, way: "/way Undercity 70 55", limited: false },
       ],
     },
     {
@@ -396,7 +396,13 @@
           <span>${loc.npc}</span>
           <span class="faction-pill ${loc.faction}">${loc.faction}</span>
         </div>
-        <div class="shopping-list-line"><span>${loc.zone}</span><span class="muted-cell">${loc.price || ""}</span></div>
+        <div class="shopping-list-line">
+          <span>${loc.zone}</span>
+          <span>
+            <span class="muted-cell">${loc.price || ""}</span>
+            ${loc.limited ? `<span class="source-pill" title="This vendor's stock of this item is capped and restocks over time (Wowhead's own 'Limited Supply' tag) — it can sell out. The exact restock interval wasn't captured.">Limited stock</span>` : ""}
+          </span>
+        </div>
         ${loc.quest ? `<div class="shopping-list-line"><span class="muted-cell">Quest: ${loc.quest}</span></div>` : ""}
         <div class="shopping-list-line">
           <button type="button" class="copy-btn" title="Copies the /way command — not wired up in this mockup">Copy ${loc.way}</button>
