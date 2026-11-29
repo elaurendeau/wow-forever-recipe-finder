@@ -180,7 +180,9 @@
 
     <div class="stats" style="margin: 12px 0;">
       <span><strong id="shownCount">4</strong> shown</span>
+      <span><strong id="matchingCount">4</strong> matching</span>
       <span><strong>1,502</strong> total</span>
+      <span class="muted-cell" id="truncatedHint" hidden>Showing the first 150 — narrow with search/filters above to see the rest.</span>
     </div>
 
     <div class="table-wrap">
@@ -283,6 +285,7 @@
     });
 
     document.getElementById("shownCount").textContent = ROWS.length;
+    document.getElementById("matchingCount").textContent = ROWS.length;
   }
 
   function openLocations(row) {

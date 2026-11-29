@@ -24,6 +24,14 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLiveTest do
                            "recipe_market",
                            "sample_recipe_market.json"
                          ])
+  @bulk_recipe_market_fixture Path.join([
+                                __DIR__,
+                                "..",
+                                "..",
+                                "fixtures",
+                                "recipe_market",
+                                "bulk_recipe_market.json"
+                              ])
   @tsm_fixture Path.join([__DIR__, "..", "..", "fixtures", "tsm_export", "leveling_path.lua"])
 
   setup do
@@ -97,5 +105,33 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLiveTest do
 
     assert html =~ "Pattern: Later Robe"
     refute html =~ "Recipe: Uncaptured Item"
+  end
+
+  test "an unfiltered result set over the row cap is capped, with a hint to narrow it", %{
+    conn: conn
+  } do
+    # The seeder replaces its catalog atomically (delete_all + re-insert),
+    # so this 160-item fixture replaces `setup`'s 2-item one rather than
+    # adding to it.
+    :ok = RecipeMarketCatalogSeeder.load_from_file!(@bulk_recipe_market_fixture)
+
+    {:ok, view, html} = live(conn, ~p"/recipe-market")
+
+    # 160 items, over the 150-row cap — the table itself renders only
+    # 150 <tr>s, and says so, rather than silently dropping the rest
+    # with no explanation.
+    assert html =~ "150</strong> shown"
+    assert html =~ "160</strong> matching"
+    assert html =~ "Showing the first 150"
+    assert Floki.parse_document!(html) |> Floki.find("table.rf-table tbody tr") |> length() == 150
+
+    # Narrowing below the cap removes both the truncation and its hint.
+    html =
+      view
+      |> form("#filter-form", %{filter: %{search: "Bulk Item 1"}})
+      |> render_change()
+
+    refute html =~ "Showing the first 150"
+    assert Floki.parse_document!(html) |> Floki.find("table.rf-table tbody tr") |> length() < 150
   end
 end

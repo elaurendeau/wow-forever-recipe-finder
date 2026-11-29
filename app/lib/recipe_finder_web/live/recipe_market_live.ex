@@ -223,6 +223,18 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
   defp known_sources, do: RecipeMarketFilter.known_sources()
   defp source_label(source), do: String.capitalize(source)
 
+  # LiveView's connected-mount diff for the unfiltered 1,502-row table
+  # takes several seconds for the client to apply (confirmed via
+  # Playwright against production: clicks landing before it finishes
+  # are silently dropped, since the view isn't done patching yet) —
+  # a real cost of rendering every row at once, not a bug in any one
+  # row. Capped here instead of solved with pagination controls, since
+  # the search/source/threshold filters already exist for narrowing
+  # down to a manageable set; this just stops the *default*, totally
+  # unfiltered view from being the slow case.
+  @page_size 150
+  defp page_size, do: @page_size
+
   defp wowhead_url(wowhead_id), do: "https://www.wowhead.com/forever/item=#{wowhead_id}"
 
   defp teaches_label([]), do: "—"
