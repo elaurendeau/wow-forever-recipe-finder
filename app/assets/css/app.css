@@ -893,3 +893,22 @@ a {
 .rf-leveling-loss {
   background: rgba(240, 120, 106, 0.08);
 }
+
+/* ---------------------------------------------------------------------
+   Recipe Market (docs/PRD.md § 7.14).
+   --------------------------------------------------------------------- */
+.rf-faction-pill {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: #fff;
+}
+.rf-faction-pill.alliance {
+  background: #5b8def;
+}
+.rf-faction-pill.horde {
+  background: #e0574f;
+}

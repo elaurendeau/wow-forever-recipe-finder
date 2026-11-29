@@ -21,6 +21,7 @@ defmodule WowForeverRecipeFinderWeb.Router do
     live "/writs", WritsLive
     live "/merchant-favor", MerchantFavorLive
     live "/profession-leveling", ProfessionLevelingLive
+    live "/recipe-market", RecipeMarketLive
   end
 
   # Other scopes may use custom stacks.

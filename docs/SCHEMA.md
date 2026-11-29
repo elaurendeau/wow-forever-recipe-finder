@@ -149,6 +149,36 @@ waylaid_crate_fill_option
 
 **Deliberately not modeled in this round:** `sealed_crate` and `hand_in_quest` (the extraction's other two top-level keys, `sealed_crates`/`hand_in_quests`) — every one of the 8 captured hand-in quests has an unresolved `sealed_crate_id: null`, so there's no reliable mapping yet from a filled crate to the Merchant's Favor amount it yields. Persisting an unmapped/guessed relationship would be worse than not persisting it at all. See PRD § 7.11's "Deferred" section — this is the single concrete blocker on the favor-target shopping-list mode the user originally asked for.
 
+## Recipe Market — added 2026-11-29
+
+Same static-reference-data principle as the catalogs above, for [PRD.md § 7.14](PRD.md#714-feature-n--recipe-market). One row per recipe/pattern item this app's catalog has a `recipe_cost_item` for (not every one has real data — see `capture_status` and [DATA_SOURCES.md § Recipe Market](DATA_SOURCES.md#recipe-market-privrecipe_market_seedsrecipe_market_datajson)). **Deliberately not normalized into relational child tables** — every currency/item-cost/location entry is stored as the capture's own JSON shape directly in an `:array, :map` column, the same pragmatic choice `pattern.recipe_cost_item`/`skill_up_colors` already made: nothing here is ever filtered or joined via SQL on a sub-field (a location's own `zone_id`, say), only loaded whole and matched against `pattern.recipe_cost_item.wowhead_id` in memory, same as the world map vectors below.
+
+```
+recipe_market_item
+  id                    PK
+  wowhead_id            unique — matches a pattern's own recipe_cost_item.wowhead_id
+  display_name
+  source                nullable string: vendor | drop | quest — nil when the pattern itself has
+                         no recorded source category
+  vendor_price_copper   nullable — the cheapest known gold price across every seller; nil
+                         whenever the real cost is a currency/item instead, or simply unknown
+  vendor_currency_cost  {:array, :map}, default [] — [{currency_id, amount}], almost always one
+                         entry when present (287 of 288 are Merchant's Favor, currency_id 3402)
+  vendor_item_cost      {:array, :map}, default [] — [{item_id, amount}], a different-item
+                         barter cost
+  purchase_conditions   {:array, :string}, default [] — e.g. a reputation requirement
+  quest_ids             {:array, :integer}, default [] — only for quest-sourced items; Alliance
+                         and Horde versions of the same quest are separate ids
+  capture_status        string: captured | skipped_drop | skipped_unknown_source |
+                         no_seller_on_wowhead | no_source_on_wowhead — see DATA_SOURCES.md for
+                         what each one means; never collapsed into a single "no data" state
+  locations              {:array, :map}, default [] — one entry per NPC/spot: zone_id, way_x,
+                         way_y (same shape as writ.hand_in_* below), npc_id, npc_name,
+                         friendly_to, role ([start, end, vendor] — a quest-giver can also sell
+                         the same item), quest_id, quest_name, this location's own price_copper
+                         (can differ seller to seller), limited_stock
+```
+
 ## World map vectors — deliberately NOT in Postgres — added 2026-11-17
 
 `priv/world_map/world_map_vectors.json` (continent coastlines, zone/subzone polygons, town points — see [DATA_SOURCES.md § Wowhead WoW Forever World Map](DATA_SOURCES.md#wowhead-wow-forever-world-map)) is loaded straight from that committed file at request time by `PrivFileWorldMapGateway`, **never written to a table**, even though every other static reference dataset in this app (the profession catalogs above, the writ catalog above) lives in Postgres. This is a deliberate exception, not an inconsistency: that convention exists because catalog rows are *filtered and joined via SQL* (a pattern's reagents, a writ's reputation rewards). The world map is never filtered or joined at all — every request that needs it loads the whole file and renders it as-is (a handful of nested polygon arrays, read wholesale). Normalizing ~52 zones' worth of nested ring/point arrays into relational tables would add real schema and query complexity for zero query benefit. Revisit only if some future feature needs to filter/query map geometry in SQL, which nothing does today.

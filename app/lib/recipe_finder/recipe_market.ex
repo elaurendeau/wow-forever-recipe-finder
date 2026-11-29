@@ -1,0 +1,95 @@
+defmodule WowForeverRecipeFinder.RecipeMarket do
+  @moduledoc """
+  The use case behind docs/PRD.md § 7.14: browse every recipe/pattern
+  item this app has real acquisition data for, see its current AH
+  price (same visitor-chosen price basis as every other page), and
+  which pattern(s)/profession(s) it teaches. See
+  `WowForeverRecipeFinder.RecipeMarketItem`'s own doc for what
+  "real acquisition data" does and doesn't cover.
+
+  Reuses `PriceSnapshot.fetch_price/2` for the AH-side join (same as
+  every other page) and the main catalog gateway for the
+  teaches-what-pattern join — this context's only job is combining
+  the two, not duplicating either.
+  """
+
+  alias WowForeverRecipeFinder.{PriceSnapshot, ProfitComputation, RecipeMarketResult}
+
+  @doc """
+  Every recipe market item, joined against `snapshot` for its own
+  current AH price/sold-per-day/confidence under `price_basis`, and
+  against the main catalog for which pattern(s) it teaches. One result
+  per item regardless of whether it has real acquisition data —
+  filtering happens in `RecipeMarketFilter`, not here.
+  """
+  @spec compute_results(PriceSnapshot.t(), ProfitComputation.price_basis()) :: [
+          RecipeMarketResult.t()
+        ]
+  def compute_results(%PriceSnapshot{} = snapshot, price_basis) do
+    patterns_by_wowhead_id = patterns_by_recipe_cost_item_id()
+
+    recipe_market_gateway().list_items()
+    |> Enum.map(&compute_result(&1, snapshot, price_basis, patterns_by_wowhead_id))
+  end
+
+  @doc """
+  The pure join for one market item — no gateway call, no I/O.
+  `patterns_by_wowhead_id` is the same lookup `compute_results/2`
+  builds once up front (a plain map, not a gateway call), so this
+  stays independently unit-testable.
+  """
+  @spec compute_result(
+          WowForeverRecipeFinder.RecipeMarketItem.t(),
+          PriceSnapshot.t(),
+          ProfitComputation.price_basis(),
+          %{optional(pos_integer()) => [WowForeverRecipeFinder.Pattern.t()]}
+        ) :: RecipeMarketResult.t()
+  def compute_result(market_item, snapshot, price_basis, patterns_by_wowhead_id) do
+    {price, sold_per_day, confidence} =
+      case PriceSnapshot.fetch_price(snapshot, market_item.wowhead_id) do
+        {:ok, item_price} ->
+          {price_for_basis(item_price, price_basis), item_price.sold_per_day,
+           item_price.sale_confidence_pct}
+
+        :error ->
+          {nil, nil, nil}
+      end
+
+    %RecipeMarketResult{
+      market_item: market_item,
+      price_copper: price,
+      sold_per_day: sold_per_day,
+      sale_confidence_pct: confidence,
+      patterns: Map.get(patterns_by_wowhead_id, market_item.wowhead_id, [])
+    }
+  end
+
+  defp price_for_basis(%{price_copper: v}, :region_avg), do: v
+  defp price_for_basis(%{recent_value_copper: v}, :recent), do: v
+
+  # Every pattern across every profession whose own recipe_cost_item
+  # matches a market item's wowhead_id — almost always one hit, never
+  # assumed to be exactly one (two professions can share a recipe).
+  defp patterns_by_recipe_cost_item_id do
+    ProfitComputation.known_profession_slugs()
+    |> Enum.flat_map(&catalog_gateway().list_patterns/1)
+    |> Enum.filter(& &1.recipe_cost_item)
+    |> Enum.group_by(& &1.recipe_cost_item.wowhead_id)
+  end
+
+  defp catalog_gateway do
+    Application.get_env(
+      :recipe_finder,
+      :catalog_repository_gateway,
+      WowForeverRecipeFinder.Gateways.EctoCatalogRepositoryGateway
+    )
+  end
+
+  defp recipe_market_gateway do
+    Application.get_env(
+      :recipe_finder,
+      :recipe_market_repository_gateway,
+      WowForeverRecipeFinder.Gateways.EctoRecipeMarketRepositoryGateway
+    )
+  end
+end

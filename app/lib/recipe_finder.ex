@@ -49,6 +49,10 @@ defmodule WowForeverRecipeFinder do
         CrateShoppingList,
         ProfessionLeveling,
         LevelingResult,
-        LevelingShoppingList
+        LevelingShoppingList,
+        RecipeMarket,
+        RecipeMarketCatalogSeeder,
+        RecipeMarketFilter,
+        RecipeMarketMapPlacement
       ] ++ test_only_exports
 end

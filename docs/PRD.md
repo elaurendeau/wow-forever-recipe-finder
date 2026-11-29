@@ -358,3 +358,41 @@ The UI displays when the currently-shown snapshot was computed (from the upload 
 - **Total profit/loss (added 2026-11-28) is Total sell minus Total cost — not `net_profit_per_unit_copper × crafts`.** The per-craft figure only ever covers reagents; a recipe with its own one-time AH purchase would otherwise look more profitable overall than it really is. `nil` under the same condition as Total cost (a known purchase item with no price in the snapshot), never a partial sum.
 - Every real segment's Recipe cell carries a "sell: AH" pill (this app has no vendor data, so every recommendation is an AH sale); a segment recommending a known loss additionally gets a red "loses money" pill and a tinted row background.
 - A Shopping list button per real segment opens a popup (same FAB-less, click-to-open pattern, reusing the Writs/Merchant's Favor popup CSS): the segment's recipe name, estimated craft count, total cost, a line per item (the recipe's own purchase item first, if any, then every reagent), and a Copy for Auctionator button.
+
+### 7.14 Feature N — Recipe Market
+
+**Added 2026-11-29.** A fifth separate page: browse every recipe/pattern item this app has real acquisition data for — vendor gold/currency/item cost, or a confirmed "free" source (loot/quest reward) — alongside its own current Auction House price, so a visitor can spot a cheap vendor recipe worth reselling, or a drop/quest recipe worth farming for and selling outright. A visitor asked for this directly after seeing the Profession Leveling page's `recipe_cost_item` data (the purchasable "Pattern: X" items patterns need): "how much each recipe cost and how much they sell on the AH... neat to browse and go buy recipe and sell them for more," plus reusing the Writs map to show where to find them.
+
+**What this app already had, with no new data:** `recipe_cost_item` on every non-trainer `Pattern` (1,502 across all 8 professions) already carries the item's own `wowhead_id` — so its current AH price (same visitor-chosen price basis as every other page) was always fully computable. What never existed anywhere, confirmed by checking every field this app has (not assumed) before asking for more: a vendor's actual gold price, and a zone or map coordinate for any vendor, drop mob, or quest giver — TSM's own export only ever tracks Auction House activity, never vendor prices or NPC locations.
+
+**Real data gathered, not guessed.** Per CLAUDE.md's Diagnosis Discipline, rather than build a page admitting that gap, the visitor was given an exact spec of what to capture (`recipe_market_data_needed.md`/`recipe_market_items_needed.json`, same workflow as the earlier skill-up-band gap) and came back with a real Wowhead capture: 759 of 1,502 items (678 vendor-sourced + 89 quest-sourced) actually looked up — 308 with a real gold price, 364 costing a currency (287 of those confirmed as Merchant's Favor, wowhead_id 3402, this app's own already-verified currency from § 7.11) or a barter item instead of gold, and 1,076 total NPC/mob/quest-giver locations with real `zone_id` + `/way`-style `x,y` coordinates + faction reaction, in the exact same shape `writ.hand_in_zone_id`/`hand_in_way_x`/`hand_in_way_y`/`hand_in_friendly_to` already use. The other 567 items (drop-sourced) were deliberately not looked up at all — a drop recipe has no gold cost and no single location worth capturing — and 168 more have no recorded source category in the catalog itself, so there was nothing to look up. See docs/DATA_SOURCES.md § Recipe Market for the full provenance and verification.
+
+**The world map itself needed no new work.** `priv/world_map/world_map_vectors.json` (built for § 7.10) is already a general-purpose, whole-continent vector dataset, not scoped to writ zones — checked directly: of the 1,076 captured locations, 946 (88%) resolve against a zone already on that map with zero further map work, confirmed by actually placing them (`RecipeMarketMapPlacement`, mirroring `WritMapPlacement`'s own canvas-placement math). The other ~12% are real locations whose zone simply isn't one of the ~50 top-level zones this map tracks (mostly dungeon/instance interiors, which Wowhead itself has no map point for either — the capture's own notes confirm this, it isn't a bug) or, after placement, have no NPC id at all for a stable pin key — still real data, just not placeable.
+
+**Scope cut, made deliberately: no interactive map rendering in this round.** The Writs map (§ 7.10) is a genuinely complex piece of work — a draggable/zoomable SVG canvas with its own JS hook — and re-building or sharing that renderer for a second, much larger dataset (1,502 items vs. 150 writs, many sharing NPCs) was judged not worth it for a first pass. Instead, every location is shown as a `/way`-command copy button — **the exact same TomTom-style waypoint format `WritMapPlacement.waypoint_command/1` already produces**, reusing the proven `CopyButton` JS hook, not a new one. This is arguably more immediately actionable than a static pin (a visitor pastes it straight into their own waypoint addon) and uses 100% of the captured coordinate data; a full visual map, sharing the Writs map's own renderer, is a reasonable fast-follow, not assumed here.
+
+**Use cases discovered (per docs/ELIXIR_TEST_MANIFESTO.md's discovery procedure) — each must have a covering test:**
+
+*Happy path:*
+- The full table (1,502 rows) renders immediately on page load, before any upload — acquisition data (vendor cost, source, locations) doesn't depend on a TSM snapshot at all, only the Sold/day/Confidence/Price columns do.
+- A vendor item with a known gold price shows it (e.g. "1s 47c"); one with a known currency cost shows it by name when it's Merchant's Favor, or by raw id otherwise; a drop/quest item with no gold cost shows "Loot — no gold cost"/"Quest reward — no gold cost", never a blank or a fabricated zero.
+- An item's "Teaches" cell names every pattern (profession + skill) it unlocks, cross-referenced against the main catalog live, not stored redundantly.
+- Clicking "Locations" opens a popup listing every known NPC/zone for that item, its faction reaction, and a Copy button for its real `/way` command.
+- Switching the price basis recomputes every row's AH figures, same shared toggle as every other page.
+
+*Boundary/edge conditions:*
+- An item with `capture_status` other than `:captured` (not looked up, or looked up and found nothing) shows a clearly labeled pending pill naming exactly why (e.g. "Loot — not looked up", "No seller found") — never silently blank, never conflated with a confirmed "free" source.
+- A location with coordinates but no zone on this app's map, or no coordinates at all, shows its real NPC/zone name/quest text but no `/way` button — a real gap, shown as such, not hidden.
+- Two different recipe items sold by the exact same NPC are two separate rows with two separate "Locations" popups (each showing just that item's own locations) — this page is organized by recipe, not by NPC.
+
+*Error/failure paths:*
+- An uploaded file that isn't a recognizable TSM export surfaces the same existing parse-error messages as every other page — reuses `ProfitComputation.parse_export/1`, not a reimplementation.
+
+*State-dependent variations:*
+- Forgetting the snapshot clears the AH-side figures everywhere (shared storage) but leaves the acquisition-data table exactly as it was — visiting this page afterward never needs a re-upload just to keep browsing what's purchasable.
+
+**Requirements (this round):**
+- New page at `/recipe-market`, linked from every other page's nav and linking back to all four.
+- Search by recipe name, a source filter (vendor/drop/quest), min sold/day and min price thresholds, sortable Sold/day/Confidence/Price columns (default: Price descending) — same filter-row conventions as every other page.
+- Table columns: Recipe (name, links to its Wowhead item page), Teaches, Source, Acquire (price/currency/item cost or a free/pending label), Sold/day, Confidence, Price, and a Locations button where any are known.
+- A Locations popup per item: NPC name, faction pill, zone name, that location's own price (can differ seller to seller), the quest name if it's a quest reward, and a Copy `/way` button where coordinates are known.

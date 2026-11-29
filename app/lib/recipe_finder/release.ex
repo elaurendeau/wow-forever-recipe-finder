@@ -50,6 +50,11 @@ defmodule WowForeverRecipeFinder.Release do
               "crate_seeds",
               &WowForeverRecipeFinder.CrateCatalogSeeder.load_from_file!/1
             )
+
+            load_seeds(
+              "recipe_market_seeds",
+              &WowForeverRecipeFinder.RecipeMarketCatalogSeeder.load_from_file!/1
+            )
           end,
           timeout: 120_000
         )

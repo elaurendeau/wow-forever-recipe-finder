@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipe Market — Reference Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d12;
+    --surface: #16161e;
+    --surface-2: #1d1d27;
+    --fg: #ece9e2;
+    --muted: #8b8a97;
+    --border: #2b2b38;
+    --accent: #cf9a35;
+    --accent-fg: #1a1206;
+    --good: #4ade8a;
+    --bad: #f0786a;
+    --mock-bg: #2a2410;
+    --mock-fg: #e0b957;
+    --alliance: #5aa7e0;
+    --horde: #e05a5a;
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-body: 'Inter', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); }
+  a { color: var(--accent); }
+  button { font-family: inherit; }
+
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--surface);
+    flex-wrap: wrap;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 19px; }
+  .mock-pill {
+    background: var(--mock-bg); color: var(--mock-fg); font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.04em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px;
+  }
+  .nav-link {
+    font-size: 12.5px; font-weight: 600; text-decoration: none; color: var(--muted);
+    border: 1px solid var(--border); border-radius: 999px; padding: 4px 11px;
+  }
+  .freshness { color: var(--muted); font-size: 12.5px; font-family: var(--font-mono); }
+  .upload-pill {
+    display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 12px; background: var(--surface-2);
+  }
+  .upload-pill button { all: unset; cursor: pointer; font-weight: 600; font-size: 12.5px; color: var(--accent); }
+  .realm-select {
+    border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; background: var(--surface-2);
+    color: var(--fg); font-family: var(--font-mono); font-size: 12.5px; cursor: pointer;
+  }
+
+  .page { padding: 20px 24px 50px; display: flex; flex-direction: column; gap: 14px; }
+
+  .intro {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 16px; font-size: 13px; color: var(--muted); line-height: 1.5; max-width: 95ch;
+  }
+  .source-pill-note {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px dashed var(--border);
+    color: var(--muted); cursor: help; white-space: nowrap;
+  }
+
+  .side-toggle { display: flex; align-items: center; gap: 6px; }
+  .side-toggle-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-right: 2px; }
+  .side-chip { border: 1px solid var(--border); background: var(--surface); color: var(--fg); font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; cursor: pointer; }
+  .side-chip.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+
+  .filterbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+  .filterbar input[type="text"] {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; color: var(--fg);
+    padding: 6px 10px; font-size: 12.5px; font-family: inherit;
+  }
+  .filterbar label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+
+  .stats { display: flex; gap: 16px; font-size: 12.5px; color: var(--muted); }
+  .stats strong { color: var(--fg); }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 980px; }
+  th {
+    text-align: left; padding: 9px 14px 2px; font-size: 10.5px; text-transform: uppercase;
+    letter-spacing: 0.05em; color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--border);
+    cursor: pointer;
+  }
+  th.num { text-align: right; }
+  .filter-row td { padding: 4px 14px 8px; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+  .filter-row input {
+    width: 70px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--fg); padding: 4px 7px; font-size: 12px; font-family: inherit;
+  }
+  tbody tr { border-bottom: 1px solid var(--border); }
+  tbody tr:last-child { border-bottom: none; }
+  td { padding: 10px 14px; vertical-align: middle; }
+  td.num { text-align: right; font-family: var(--font-mono); }
+  .item-name { font-weight: 600; color: var(--fg); text-decoration: none; display: inline-block; }
+  .item-name:hover { color: var(--accent); text-decoration: underline; }
+  .source-pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+  .muted-cell { color: var(--muted); }
+  .pending-cell { color: var(--muted); font-style: italic; }
+
+  .shopping-popup {
+    position: fixed; right: 24px; bottom: 24px; width: 380px; max-width: calc(100vw - 48px); max-height: 70vh;
+    overflow-y: auto; background: var(--surface); border: 1px solid var(--accent); border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0,0,0,.5); z-index: 61; padding: 14px 16px; display: flex;
+    flex-direction: column; gap: 10px; font-size: 13px;
+  }
+  .shopping-popup[hidden] { display: none; }
+  .shopping-popup-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .shopping-popup-close { all: unset; cursor: pointer; color: var(--muted); font-size: 18px; line-height: 1; padding: 2px 6px; }
+  .shopping-popup-close:hover { color: var(--fg); }
+  .shopping-list-groups { display: flex; flex-direction: column; gap: 12px; }
+  .shopping-group { display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  .shopping-group:last-child { border-bottom: none; padding-bottom: 0; }
+  .shopping-group-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; }
+  .faction-pill { font-size: 10px; padding: 1px 7px; border-radius: 999px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+  .faction-pill.alliance { background: rgba(90, 167, 224, .18); color: var(--alliance); }
+  .faction-pill.horde { background: rgba(224, 90, 90, .18); color: var(--horde); }
+  .shopping-list-line { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+  .copy-btn { background: var(--accent); color: var(--accent-fg); border: none; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+
+  @media (max-width: 600px) {
+    .page { padding: 16px; }
+    .topbar { padding: 12px 16px; }
+    .freshness { order: 3; width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <h1>Recipe Market</h1>
+    <a class="nav-link" href="#">← Recipe Finder</a>
+    <a class="nav-link" href="#">Craftsman's Writs →</a>
+    <a class="nav-link" href="#">Merchant's Favor →</a>
+    <a class="nav-link" href="#">Profession Leveling →</a>
+    <span class="mock-pill">Mockup</span>
+  </div>
+  <div class="freshness">No data uploaded yet</div>
+  <select class="realm-select">
+    <option selected>Forever-US</option>
+  </select>
+  <div class="upload-pill">
+    <button type="button">Upload</button>
+  </div>
+</div>
+
+<div class="page">
+  <div class="intro">
+    Every recipe/pattern item this app has real acquisition data for — 1,502 total, 759 with a
+    captured vendor or quest page (308 with a real gold price, the rest a currency/item cost or
+    a known "free" source) — alongside its own current Auction House price, so you can spot ones
+    worth buying cheap and reselling, or farming/questing for and selling outright.
+    <span class="source-pill-note" title="No vendor gold price or NPC/mob/quest-giver location existed anywhere in this app's data until this capture — TSM's own export never tracks either. Drop-sourced recipes (567) were deliberately not looked up: they have no gold cost and no single location to capture.">acquisition data is a real, separate capture — not every item has it</span>
+    <span class="source-pill-note" title="This page doesn't render an interactive map yet — clicking Locations shows every known NPC/zone and a copyable /way waypoint instead, the same format the Writs map's own copy button uses.">locations: /way waypoints, not map pins yet</span>
+  </div>
+
+  <div class="side-toggle" id="basisToggle">
+    <span class="side-toggle-label">Price &amp; cost basis</span>
+    <button type="button" class="side-chip on">DB Recent</button>
+    <button type="button" class="side-chip">Region Sale Avg</button>
+  </div>
+
+  <form id="filterForm">
+    <div class="filterbar">
+      <input type="text" placeholder="Search recipe name..." id="searchInput">
+      <label><input type="checkbox" checked> vendor</label>
+      <label><input type="checkbox" checked> drop</label>
+      <label><input type="checkbox" checked> quest</label>
+    </div>
+
+    <div class="stats" style="margin: 12px 0;">
+      <span><strong id="shownCount">4</strong> shown</span>
+      <span><strong>1,502</strong> total</span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Recipe</th>
+            <th>Teaches</th>
+            <th>Source</th>
+            <th>Acquire</th>
+            <th class="num">Sold/day ▼</th>
+            <th class="num">Confidence</th>
+            <th class="num">Price</th>
+            <th></th>
+          </tr>
+          <tr class="filter-row">
+            <td></td><td></td><td></td><td></td>
+            <td class="num"><input type="text" placeholder="min"></td>
+            <td></td>
+            <td class="num"><input type="text" placeholder="min"></td>
+            <td></td>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </form>
+</div>
+
+<div class="shopping-popup" id="locationsPopup" hidden>
+  <div class="shopping-popup-header">
+    <strong id="locationsTitle"></strong>
+    <button type="button" class="shopping-popup-close" id="locationsClose" aria-label="Close">&times;</button>
+  </div>
+  <div id="locationsConditions" class="muted-cell"></div>
+  <div class="shopping-list-groups" id="locationsGroups"></div>
+</div>
+
+<script>
+  const ROWS = [
+    {
+      name: "Pattern: Red Linen Vest", teaches: "Red Linen Vest (Tailoring, skill 47)",
+      source: "drop", acquire: { kind: "text", label: "Drop — no gold cost" },
+      sold: "0.600", confidence: "92%", price: "2g 10s 0c",
+      locations: [],
+    },
+    {
+      name: "Formula: Enchant Weapon — Fiery Weapon", teaches: "Enchant Weapon — Fiery Weapon (Enchanting, skill 150)",
+      source: "vendor", acquire: { kind: "price", label: "1g 50s 0c" },
+      sold: "2.400", confidence: "88%", price: "4g 75s 0c",
+      locations: [
+        { npc: "Ogunaro Wolfrunner", faction: "horde", zone: "Orgrimmar", price: "1g 50s 0c", quest: null, way: "/way Orgrimmar 44 60" },
+      ],
+    },
+    {
+      name: "Recipe: Elixir of Minor Defense", teaches: "Elixir of Minor Defense (Alchemy, skill 15)",
+      source: "vendor", acquire: { kind: "currency", label: "35 × Merchant's Favor" },
+      sold: "1.100", confidence: "75%", price: "95s 0c",
+      locations: [
+        { npc: "Lauren Bayn", faction: "alliance", zone: "Stormwind City", price: null, quest: null, way: "/way Stormwind City 65 32" },
+        { npc: "Lilith Ravensun", faction: "horde", zone: "Undercity", price: null, quest: null, way: "/way Undercity 70 55" },
+      ],
+    },
+    {
+      name: "Plans: Dwarven Hand Cannon", teaches: "Dwarven Hand Cannon (Engineering, skill 155)",
+      source: "quest", acquire: { kind: "pending", label: "Not captured yet" },
+      sold: "0.150", confidence: "40%", price: "3g 20s 0c",
+      locations: [],
+    },
+  ];
+
+  function acquireCell(acquire) {
+    if (acquire.kind === "pending") {
+      return `<span class="source-pill" title="This item hasn't been captured yet.">${acquire.label}</span>`;
+    }
+    if (acquire.kind === "price") return acquire.label;
+    if (acquire.kind === "currency") return acquire.label;
+    return `<span class="muted-cell">${acquire.label}</span>`;
+  }
+
+  function render() {
+    const tbody = document.getElementById("tableBody");
+    tbody.innerHTML = ROWS.map((row, i) => `
+      <tr>
+        <td><a class="item-name" href="#" title="Opens the item's Wowhead page — not wired up in this mockup">${row.name}</a></td>
+        <td class="muted-cell">${row.teaches}</td>
+        <td><span class="source-pill">${row.source}</span></td>
+        <td class="${row.acquire.kind === "pending" ? "pending-cell" : ""}">${acquireCell(row.acquire)}</td>
+        <td class="num">${row.sold}</td>
+        <td class="num muted-cell">${row.confidence}</td>
+        <td class="num">${row.price}</td>
+        <td class="num">
+          ${row.locations.length ? `<button type="button" class="side-chip" data-row="${i}">Locations (${row.locations.length})</button>` : ""}
+        </td>
+      </tr>
+    `).join("");
+
+    tbody.querySelectorAll("button[data-row]").forEach((btn) => {
+      btn.addEventListener("click", () => openLocations(ROWS[Number(btn.dataset.row)]));
+    });
+
+    document.getElementById("shownCount").textContent = ROWS.length;
+  }
+
+  function openLocations(row) {
+    document.getElementById("locationsTitle").textContent = row.name + " — Locations";
+    document.getElementById("locationsConditions").textContent = "";
+    document.getElementById("locationsGroups").innerHTML = row.locations.map((loc) => `
+      <div class="shopping-group">
+        <div class="shopping-group-header">
+          <span>${loc.npc}</span>
+          <span class="faction-pill ${loc.faction}">${loc.faction}</span>
+        </div>
+        <div class="shopping-list-line"><span>${loc.zone}</span><span class="muted-cell">${loc.price || ""}</span></div>
+        ${loc.quest ? `<div class="shopping-list-line"><span class="muted-cell">Quest: ${loc.quest}</span></div>` : ""}
+        <div class="shopping-list-line">
+          <button type="button" class="copy-btn" title="Copies the /way command — not wired up in this mockup">Copy ${loc.way}</button>
+        </div>
+      </div>
+    `).join("");
+    document.getElementById("locationsPopup").hidden = false;
+  }
+
+  document.getElementById("locationsClose").addEventListener("click", () => {
+    document.getElementById("locationsPopup").hidden = true;
+  });
+
+  document.getElementById("basisToggle").addEventListener("click", (e) => {
+    const chip = e.target.closest(".side-chip");
+    if (!chip || !chip.closest("#basisToggle")) return;
+    document.querySelectorAll("#basisToggle .side-chip").forEach((c) => c.classList.remove("on"));
+    chip.classList.add("on");
+  });
+
+  render();
+</script>
+</body>
+</html>

@@ -1,0 +1,291 @@
+<div class="rf-topbar" id="recipe-market-page" phx-hook="TsmSnapshot">
+  <div class="rf-topbar-left">
+    <h1 class="rf-title">Recipe Market</h1>
+    <a class="rf-nav-link" href={~p"/"}>← Recipe Finder</a>
+    <a class="rf-nav-link" href={~p"/writs"}>Craftsman's Writs →</a>
+    <a class="rf-nav-link" href={~p"/merchant-favor"}>Merchant's Favor →</a>
+    <a class="rf-nav-link" href={~p"/profession-leveling"}>Profession Leveling →</a>
+  </div>
+  <div class="rf-freshness">
+    <%= if @captured_at do %>
+      Snapshot from {Calendar.strftime(@captured_at, "%Y-%m-%d %H:%M UTC")} — saved in this browser
+      <button type="button" class="rf-forget-link" phx-click="clear_snapshot">forget</button>
+    <% else %>
+      No data uploaded yet
+    <% end %>
+  </div>
+  <%= if @price_snapshot && length(@price_snapshot.available_realms) > 0 do %>
+    <form id="realm-form" phx-change="select_realm">
+      <select
+        name="realm"
+        class="rf-realm-select"
+        title="Recent Value prices come from this realm's own AH scans — pick the right one if you've scanned more than one."
+      >
+        <option
+          :for={r <- @price_snapshot.available_realms}
+          value={r}
+          selected={r == @price_snapshot.realm}
+        >
+          {r}
+        </option>
+      </select>
+    </form>
+  <% end %>
+  <form id="upload-form" phx-change="validate_upload" phx-submit="process_upload">
+    <div class="rf-upload-pill">
+      <.live_file_input upload={@uploads.tsm_export} />
+      <button type="submit">Upload</button>
+    </div>
+  </form>
+</div>
+
+<div class="rf-page">
+  <p class="rf-writs-intro">
+    Every recipe/pattern item this app has real acquisition data for — 1,502 total, 759 with a
+    captured vendor or quest page (308 with a real gold price, the rest a currency/item cost or
+    a known "free" source) — alongside its own current Auction House price, so you can spot ones
+    worth buying cheap and reselling, or farming/questing for and selling outright.
+    <span
+      class="rf-source-pill"
+      title="No vendor gold price or NPC/mob/quest-giver location existed anywhere in this app's data until this capture — TSM's own export never tracks either. Drop-sourced recipes (567) were deliberately not looked up: they have no gold cost and no single location to capture."
+    >
+      acquisition data is a real, separate capture — not every item has it
+    </span>
+    <span
+      class="rf-source-pill"
+      title="This page doesn't render an interactive map yet — clicking Locations shows every known NPC/zone and a copyable /way waypoint instead, the same format the Writs map's own copy button uses."
+    >
+      locations: /way waypoints, not map pins yet
+    </span>
+  </p>
+
+  <%= unless @captured_at do %>
+    <div class="rf-path-hint">
+      Default TSM export folder:
+      <code>C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\TradeSkillMaster_AppHelper</code>
+      <button
+        type="button"
+        id="copy-tsm-path"
+        class="rf-copy-btn"
+        phx-hook="CopyButton"
+        data-copy="C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\TradeSkillMaster_AppHelper"
+      >
+        Copy
+      </button>
+    </div>
+  <% end %>
+
+  <%= if @upload_error do %>
+    <div class="rf-error">{@upload_error}</div>
+  <% end %>
+
+  <div class="rf-side-toggle" id="price-basis-toggle">
+    <span class="rf-side-toggle-label">Price &amp; cost basis</span>
+    <button
+      type="button"
+      class={["rf-side-chip", @price_basis == :recent && "on"]}
+      phx-click="set_price_basis"
+      phx-value-basis="recent"
+      title="TSM's realm-level Recent Value — only tracked for non-commodity items."
+    >
+      DB Recent
+    </button>
+    <button
+      type="button"
+      class={["rf-side-chip", @price_basis == :region_avg && "on"]}
+      phx-click="set_price_basis"
+      phx-value-basis="region_avg"
+      title="TSM's region-wide Region Sale Avg — tracked for every item, including commodities."
+    >
+      Region Sale Avg
+    </button>
+  </div>
+
+  <% filtered = RecipeMarketFilter.apply(@results, @filter) %>
+  <form id="filter-form" phx-change="filter_changed">
+    <div class="rf-filterbar">
+      <input
+        type="text"
+        name="filter[search]"
+        placeholder="Search recipe name..."
+        value={@filter.search}
+      />
+      <%= for source <- known_sources() do %>
+        <label>
+          <input
+            type="checkbox"
+            name="filter[sources][]"
+            value={source}
+            checked={MapSet.member?(@filter.sources, source)}
+          /> {source_label(source)}
+        </label>
+      <% end %>
+    </div>
+
+    <div class="rf-stats" style="margin: 12px 0;">
+      <span><strong>{length(filtered)}</strong> shown</span>
+      <span><strong>{length(@results)}</strong> total</span>
+    </div>
+
+    <div class="rf-table-wrap">
+      <table class="rf-table">
+        <thead>
+          <tr>
+            <th>Recipe</th>
+            <th>Teaches</th>
+            <th>Source</th>
+            <th>Acquire</th>
+            <th
+              class={th_class(@filter, :sold_per_day)}
+              phx-click="sort_by"
+              phx-value-field="sold_per_day"
+            >
+              Sold/day{sort_indicator(@filter, :sold_per_day)}
+            </th>
+            <th
+              class={th_class(@filter, :confidence)}
+              phx-click="sort_by"
+              phx-value-field="confidence"
+            >
+              Confidence{sort_indicator(@filter, :confidence)}
+            </th>
+            <th class={th_class(@filter, :price)} phx-click="sort_by" phx-value-field="price">
+              Price{sort_indicator(@filter, :price)}
+            </th>
+            <th></th>
+          </tr>
+          <tr class="rf-table-filter-row">
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td>
+              <input
+                type="text"
+                name="filter[min_sold_per_day]"
+                placeholder="min"
+                value={@filter.min_sold_per_day}
+              />
+            </td>
+            <td></td>
+            <td>
+              <input
+                type="text"
+                name="filter[min_price_copper]"
+                placeholder="min"
+                value={@filter.min_price_copper}
+              />
+            </td>
+            <td></td>
+          </tr>
+        </thead>
+        <tbody>
+          <%= for r <- filtered do %>
+            <% {kind, label} = acquire_cost(r.market_item) %>
+            <tr>
+              <td>
+                <a
+                  class="rf-item-name"
+                  href={wowhead_url(r.market_item.wowhead_id)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {r.market_item.display_name}
+                </a>
+              </td>
+              <td class="rf-muted">{teaches_label(r.patterns)}</td>
+              <td>
+                <%= if r.market_item.source do %>
+                  <span class="rf-source-pill">{to_string(r.market_item.source)}</span>
+                <% end %>
+              </td>
+              <td class={kind == :pending && "rf-muted"}>
+                <%= if kind == :pending do %>
+                  <span class="rf-source-pill" title="This item hasn't been captured yet.">
+                    {label}
+                  </span>
+                <% else %>
+                  {label}
+                <% end %>
+              </td>
+              <td class="num">{format_number(r.sold_per_day)}</td>
+              <td class="num rf-muted">{format_pct(r.sale_confidence_pct)}</td>
+              <td class="num">{format_copper(r.price_copper)}</td>
+              <td class="num">
+                <%= if r.market_item.locations != [] do %>
+                  <button
+                    type="button"
+                    class="rf-side-chip"
+                    phx-click="show_locations"
+                    phx-value-wowhead_id={r.market_item.wowhead_id}
+                  >
+                    Locations ({length(r.market_item.locations)})
+                  </button>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </form>
+</div>
+
+<%= if @locations_for do %>
+  <div class="rf-shopping-popup">
+    <div class="rf-shopping-popup-header">
+      <strong>{@locations_for.market_item.display_name} — Locations</strong>
+      <button
+        type="button"
+        class="rf-shopping-popup-close"
+        phx-click="close_locations"
+        aria-label="Close"
+      >
+        &times;
+      </button>
+    </div>
+    <%= if @locations_for.market_item.purchase_conditions != [] do %>
+      <div class="rf-muted">
+        {Enum.join(@locations_for.market_item.purchase_conditions, "; ")}
+      </div>
+    <% end %>
+    <div class="rf-shopping-list-groups">
+      <%= for location <- @locations_for.market_item.locations do %>
+        <div class="rf-shopping-group">
+          <div class="rf-shopping-group-header">
+            <span>{location.npc_name || "Unknown NPC"}</span>
+            <%= for faction <- location.friendly_to do %>
+              <span class={["rf-faction-pill", to_string(faction)]}>{to_string(faction)}</span>
+            <% end %>
+          </div>
+          <div class="rf-shopping-list-line">
+            <span>{zone_name(location.zone_id, @world_map) || "Unknown zone"}</span>
+            <span class="rf-muted">{format_copper(location.price_copper)}</span>
+          </div>
+          <%= if location.quest_name do %>
+            <div class="rf-shopping-list-line">
+              <span class="rf-muted">Quest: {location.quest_name}</span>
+            </div>
+          <% end %>
+          <%= if location.way_x && location.way_y && zone_name(location.zone_id, @world_map) do %>
+            <div class="rf-shopping-list-line">
+              <span
+                id={"recipe-market-way-#{location.npc_id}-#{location.zone_id}-#{location.way_x}"}
+                phx-hook="CopyButton"
+                data-copy={waypoint_command(zone_name(location.zone_id, @world_map), location)}
+              >
+                <button type="button" class="rf-copy-btn">
+                  Copy {waypoint_command(zone_name(location.zone_id, @world_map), location)}
+                </button>
+              </span>
+            </div>
+          <% else %>
+            <div class="rf-shopping-list-line">
+              <span class="rf-muted">No map coordinates captured for this NPC.</span>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+<% end %>

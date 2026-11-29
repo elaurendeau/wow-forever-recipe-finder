@@ -1,0 +1,101 @@
+defmodule WowForeverRecipeFinderWeb.RecipeMarketLiveTest do
+  @moduledoc """
+  Outside-in integration test per docs/ELIXIR_TEST_MANIFESTO.md: mounts
+  the real LiveView, uploads a real TSM export fixture, and asserts on
+  rendered HTML. Covers the page's own real behavior — the table
+  renders fully before any upload (acquisition data doesn't need a
+  snapshot), the AH columns populate after one, the locations popup,
+  and the uncaptured-item label — not the underlying join/filter math
+  itself, which `recipe_market_test.exs`/`recipe_market_filter_test.exs`
+  already cover as pure unit tests.
+  """
+  use WowForeverRecipeFinderWeb.ConnCase, async: true
+
+  import Phoenix.LiveViewTest
+
+  alias WowForeverRecipeFinder.{CatalogSeeder, RecipeMarketCatalogSeeder}
+
+  @catalog_fixture Path.join([__DIR__, "..", "..", "fixtures", "catalog", "sample_leveling.json"])
+  @recipe_market_fixture Path.join([
+                           __DIR__,
+                           "..",
+                           "..",
+                           "fixtures",
+                           "recipe_market",
+                           "sample_recipe_market.json"
+                         ])
+  @tsm_fixture Path.join([__DIR__, "..", "..", "fixtures", "tsm_export", "leveling_path.lua"])
+
+  setup do
+    :ok = CatalogSeeder.load_from_file!(@catalog_fixture)
+    :ok = RecipeMarketCatalogSeeder.load_from_file!(@recipe_market_fixture)
+    :ok
+  end
+
+  defp upload_tsm_export(view) do
+    export = File.read!(@tsm_fixture)
+
+    file =
+      file_input(view, "form[phx-submit=process_upload]", :tsm_export, [
+        %{name: "AppData.lua", content: export, type: "text/x-lua"}
+      ])
+
+    render_upload(file, "AppData.lua")
+    view |> form("form[phx-submit=process_upload]", %{}) |> render_submit()
+  end
+
+  test "renders the full table before any upload — acquisition data doesn't need a snapshot",
+       %{conn: conn} do
+    {:ok, _view, html} = live(conn, ~p"/recipe-market")
+
+    assert html =~ "Pattern: Later Robe"
+    assert html =~ "Later Robe (Tailoring, skill 15)"
+    assert html =~ "10s 0c"
+    assert html =~ "Recipe: Uncaptured Item"
+    assert html =~ "No seller found"
+  end
+
+  test "AH columns populate after an upload, under the chosen price basis", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+    html = upload_tsm_export(view)
+
+    # item 9304: Recent Value 1900c = 19s 0c (default basis)
+    assert html =~ "19s 0c"
+
+    html = view |> element("button.rf-side-chip", "Region Sale Avg") |> render_click()
+
+    # Region Sale Avg for 9304 is 2000c = 20s 0c — different, proving
+    # the switch actually recomputed rather than just relabeling.
+    assert html =~ "20s 0c"
+    refute html =~ "19s 0c"
+  end
+
+  test "clicking Locations opens a popup with a real copyable /way waypoint", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    html =
+      view
+      |> element("button[phx-value-wowhead_id='9304']")
+      |> render_click()
+
+    assert html =~ "Pattern: Later Robe — Locations"
+    assert html =~ "Test Vendor"
+    assert html =~ "Durotar"
+    assert html =~ ~r/data-copy="\/way Durotar 50 50"/
+
+    html = view |> element(".rf-shopping-popup-close") |> render_click()
+    refute html =~ "rf-shopping-popup"
+  end
+
+  test "search filters by recipe name", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    html =
+      view
+      |> form("#filter-form", %{filter: %{search: "Later Robe"}})
+      |> render_change()
+
+    assert html =~ "Pattern: Later Robe"
+    refute html =~ "Recipe: Uncaptured Item"
+  end
+end

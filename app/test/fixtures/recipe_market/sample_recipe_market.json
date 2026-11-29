@@ -1,0 +1,40 @@
+{
+  "items": {
+    "9304": {
+      "display_name": "Pattern: Later Robe",
+      "source": "vendor",
+      "vendor_price_copper": 1000,
+      "vendor_currency_cost": [],
+      "vendor_item_cost": [],
+      "purchase_conditions": [],
+      "quest_ids": [],
+      "capture_status": "captured",
+      "locations": [
+        {
+          "npc_id": 42,
+          "npc_name": "Test Vendor",
+          "zone_id": 14,
+          "way_x": 50.0,
+          "way_y": 50.0,
+          "quest_id": null,
+          "quest_name": null,
+          "price_copper": 1000,
+          "limited_stock": false,
+          "friendly_to": ["horde"],
+          "role": []
+        }
+      ]
+    },
+    "9999": {
+      "display_name": "Recipe: Uncaptured Item",
+      "source": "vendor",
+      "vendor_price_copper": null,
+      "vendor_currency_cost": [],
+      "vendor_item_cost": [],
+      "purchase_conditions": [],
+      "quest_ids": [],
+      "capture_status": "no_seller_on_wowhead",
+      "locations": []
+    }
+  }
+}
