@@ -149,7 +149,11 @@
                 </span>
                 <span class="rf-th-caret">▾</span>
               </span>
-              <div class={["rf-th-dropdown", !@method_filter_open? && "rf-hidden"]}>
+              <div
+                id="method-filter-dropdown"
+                phx-hook="ThDropdown"
+                class={["rf-th-dropdown", !@method_filter_open? && "rf-hidden"]}
+              >
                 <div class="rf-th-dropdown-actions">
                   <button type="button" phx-click="select_all_methods">All</button>
                   <button type="button" phx-click="clear_all_methods">None</button>

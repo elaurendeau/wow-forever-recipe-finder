@@ -37,9 +37,9 @@ defmodule WowForeverRecipeFinder.RecipeMarketItemTest do
                :item
     end
 
-    test "free for a confirmed drop or quest source with no recorded cost" do
-      assert RecipeMarketItem.acquire_method(item(source: :drop)) == :free
-      assert RecipeMarketItem.acquire_method(item(source: :quest)) == :free
+    test "drop and quest are kept as separate buckets, not merged into one 'free'" do
+      assert RecipeMarketItem.acquire_method(item(source: :drop)) == :drop
+      assert RecipeMarketItem.acquire_method(item(source: :quest)) == :quest
     end
 
     test "pending — a single coarse bucket — for everything else" do
@@ -57,7 +57,7 @@ defmodule WowForeverRecipeFinder.RecipeMarketItemTest do
       assert RecipeMarketItem.acquire_cost_copper(item(vendor_price_copper: 1000)) == 1000
     end
 
-    test "0, for a confirmed-free :free item — a real fact, not a fabricated guess" do
+    test "0, for a confirmed-free drop or quest item — a real fact, not a fabricated guess" do
       assert RecipeMarketItem.acquire_cost_copper(item(source: :drop)) == 0
     end
 

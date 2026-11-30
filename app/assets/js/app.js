@@ -104,6 +104,36 @@ const Hooks = {
     }
   },
 
+  // A column-header filter dropdown (recipe_market_live's Method
+  // column) is nested inside `.rf-table-wrap`, which sets
+  // `overflow-x: auto` for the table's own horizontal scroll — per
+  // the CSS overflow spec, setting only one axis forces the other to
+  // compute as non-`visible` too, so the wrapper clips ANY
+  // `position: absolute` descendant once the table's content (and so
+  // the wrapper's height) shrinks, e.g. to zero rows. Reported back
+  // as the dropdown looking "bugged" with an empty table. Fixed by
+  // positioning it `fixed` instead, anchored to its own `<th>`'s real
+  // screen position — `fixed` is removed from the wrapper's
+  // containing-block chain entirely, so its overflow clipping no
+  // longer applies.
+  ThDropdown: {
+    mounted() {
+      this.reposition()
+      this.onResize = () => this.reposition()
+      window.addEventListener("resize", this.onResize)
+    },
+    updated() { this.reposition() },
+    destroyed() { window.removeEventListener("resize", this.onResize) },
+    reposition() {
+      const anchor = this.el.closest("th")
+      if (!anchor) return
+      const r = anchor.getBoundingClientRect()
+      this.el.style.position = "fixed"
+      this.el.style.top = `${r.bottom + 2}px`
+      this.el.style.left = `${r.left}px`
+    }
+  },
+
   CopyButton: {
     mounted() {
       this.el.addEventListener("click", () => {

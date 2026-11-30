@@ -308,7 +308,8 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
   defp method_checkbox_label("gold"), do: "Gold"
   defp method_checkbox_label("currency"), do: "Currency"
   defp method_checkbox_label("item"), do: "Item"
-  defp method_checkbox_label("free"), do: "Free"
+  defp method_checkbox_label("drop"), do: "Drop"
+  defp method_checkbox_label("quest"), do: "Quest"
   defp method_checkbox_label("pending"), do: "Pending"
 
   # LiveView's connected-mount diff for the unfiltered 1,502-row table
@@ -336,19 +337,22 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
   defp profession_label(slug), do: slug |> String.capitalize()
 
   # The Acquire column used to be one cell mixing two different
-  # questions — "how" (gold/currency/item/free/pending) and "how much"
-  # — which left no single numeric field to filter/sort the Cost
-  # column by. Split in two: `acquire_method_label/1` is the coarse
-  # "how" (also `RecipeMarketItem.acquire_method/1`'s own filter
-  # category), `acquire_cost_cell/1` is the specific value/detail —
-  # never collapsing the fine-grained `capture_status` reasons the old
-  # single cell already distinguished.
+  # questions — "how" (gold/currency/item/drop/quest/pending) and
+  # "how much" — which left no single numeric field to filter/sort the
+  # Cost column by. Split in two: `acquire_method_label/1` is the
+  # coarse "how" (also `RecipeMarketItem.acquire_method/1`'s own filter
+  # category — Drop and Quest kept as separate buckets, not merged
+  # into one "Free," since farming a mob and completing a quest are
+  # different things to go do), `acquire_cost_cell/1` is the specific
+  # value/detail — never collapsing the fine-grained `capture_status`
+  # reasons the old single cell already distinguished.
   defp acquire_method_label(market_item) do
     case RecipeMarketItem.acquire_method(market_item) do
       :gold -> "Gold"
       :currency -> "Currency"
       :item -> "Item"
-      :free -> "Free"
+      :drop -> "Drop"
+      :quest -> "Quest"
       :pending -> "Pending"
     end
   end
@@ -364,8 +368,11 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
       :item ->
         "Buy it by bartering another item at a vendor."
 
-      :free ->
-        "No gold cost — a loot drop or quest reward."
+      :drop ->
+        "No gold cost — loot from a mob."
+
+      :quest ->
+        "No gold cost — a quest reward."
 
       :pending ->
         "Not yet known how to acquire this — #{capture_status_label(market_item.capture_status)}."
@@ -383,16 +390,16 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
       :item ->
         {:text, Enum.map_join(market_item.vendor_item_cost, ", ", &item_cost_label/1)}
 
-      :free ->
-        {:muted, free_cost_label(market_item.source)}
+      :drop ->
+        {:muted, "No gold cost (loot)"}
+
+      :quest ->
+        {:muted, "No gold cost (quest)"}
 
       :pending ->
         {:pending, capture_status_label(market_item.capture_status)}
     end
   end
-
-  defp free_cost_label(:drop), do: "No gold cost (loot)"
-  defp free_cost_label(:quest), do: "No gold cost (quest)"
 
   # Merchant's Favor (wowhead_id 3402) is the one currency this app
   # already has a verified name for — see MerchantFavorFormula's own

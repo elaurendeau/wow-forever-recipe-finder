@@ -22,7 +22,7 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
 
   alias WowForeverRecipeFinder.{RecipeMarketItem, RecipeMarketResult}
 
-  @known_acquire_methods ~w(gold currency item free pending)
+  @known_acquire_methods ~w(gold currency item drop quest pending)
 
   @type criteria :: %{
           optional(:search) => String.t(),

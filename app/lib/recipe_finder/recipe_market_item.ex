@@ -62,25 +62,29 @@ defmodule WowForeverRecipeFinder.RecipeMarketItem do
           locations: [RecipeMarketLocation.t()]
         }
 
-  @type acquire_method :: :gold | :currency | :item | :free | :pending
+  @type acquire_method :: :gold | :currency | :item | :drop | :quest | :pending
 
   @doc """
   The *kind* of acquisition this item is known for, independent of
   whether a gold-equivalent cost is known for it (see
   `acquire_cost_copper/1` for that) — used for the Method filter
-  checkboxes and column, same priority order the Acquire column's own
+  dropdown and column, same priority order the Acquire column's own
   display logic already used: a known gold price always wins, then a
-  currency cost, then an item barter, then a confirmed-free drop/quest
-  source. Everything else (never looked up, or looked up and found
-  nothing) is `:pending` — a single coarse bucket for filtering; the
-  page's own display text keeps the finer-grained `capture_status`
-  reasons, this never collapses those for display, only for filtering.
+  currency cost, then an item barter, then a confirmed-free source
+  (`:drop` and `:quest` kept as two separate buckets, not merged —
+  farming a mob and completing a quest are different things to go do,
+  even though neither costs gold). Everything else (never looked up,
+  or looked up and found nothing) is `:pending` — a single coarse
+  bucket for filtering; the page's own display text keeps the
+  finer-grained `capture_status` reasons, this never collapses those
+  for display, only for filtering.
   """
   @spec acquire_method(t()) :: acquire_method()
   def acquire_method(%__MODULE__{vendor_price_copper: v}) when is_integer(v), do: :gold
   def acquire_method(%__MODULE__{vendor_currency_cost: cc}) when cc != [], do: :currency
   def acquire_method(%__MODULE__{vendor_item_cost: ic}) when ic != [], do: :item
-  def acquire_method(%__MODULE__{source: source}) when source in [:drop, :quest], do: :free
+  def acquire_method(%__MODULE__{source: :drop}), do: :drop
+  def acquire_method(%__MODULE__{source: :quest}), do: :quest
   def acquire_method(%__MODULE__{}), do: :pending
 
   @doc """
@@ -94,7 +98,7 @@ defmodule WowForeverRecipeFinder.RecipeMarketItem do
   def acquire_cost_copper(%__MODULE__{} = item) do
     case acquire_method(item) do
       :gold -> item.vendor_price_copper
-      :free -> 0
+      method when method in [:drop, :quest] -> 0
       _unknown_gold_value -> nil
     end
   end

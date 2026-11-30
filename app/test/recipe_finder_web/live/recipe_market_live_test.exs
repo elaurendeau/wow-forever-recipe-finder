@@ -215,7 +215,7 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLiveTest do
     # "Pattern: Later Robe" doesn't match the search anyway, but the
     # real assertion is that the method filter is STILL just "pending"
     # — shown by the counter next to the column header.
-    assert html =~ "(1/5)"
+    assert html =~ "(1/6)"
   end
 
   test "cost filter is a ceiling — a gold-priced item over it is excluded", %{conn: conn} do
