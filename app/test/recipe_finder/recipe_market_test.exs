@@ -69,6 +69,27 @@ defmodule WowForeverRecipeFinder.RecipeMarketTest do
       assert result.price_copper == nil
       assert result.sold_per_day == nil
       assert result.sale_confidence_pct == nil
+      assert result.market_value_copper == nil
+    end
+
+    test "market_value_copper is always TSM's own Market Value, regardless of the chosen price_basis" do
+      item = market_item(wowhead_id: 1)
+
+      snap = %PriceSnapshot{
+        prices_by_item_id: %{
+          1 => %ItemPrice{
+            wowhead_id: 1,
+            price_copper: 500,
+            sold_per_day: 5.0,
+            sale_confidence_pct: 80.0,
+            recent_value_copper: 600,
+            market_value_copper: 550
+          }
+        }
+      }
+
+      assert RecipeMarket.compute_result(item, snap, :region_avg, %{}).market_value_copper == 550
+      assert RecipeMarket.compute_result(item, snap, :recent, %{}).market_value_copper == 550
     end
 
     test "attaches every pattern that teaches it, from the pre-built lookup" do

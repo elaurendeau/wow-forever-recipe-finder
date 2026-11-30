@@ -14,6 +14,7 @@ defmodule WowForeverRecipeFinder.RecipeMarketResult do
     :sold_per_day,
     :sale_confidence_pct,
     :profit_copper,
+    :market_value_copper,
     patterns: []
   ]
 
@@ -29,6 +30,14 @@ defmodule WowForeverRecipeFinder.RecipeMarketResult do
           # — `nil` whenever either side is, never a fabricated number
           # from an unpriced currency/item cost or an unseen AH price.
           profit_copper: integer() | nil,
+          # TSM's own "Market Value" (a 14-day weighted average,
+          # favoring the most recent ~3 days) — always this figure
+          # regardless of the visitor's chosen Sell basis, as a
+          # steadier reference to sanity-check a Sell price against
+          # before treating it as a real trend. `nil` whenever the
+          # export's `AUCTIONDB_REGION_STAT` table doesn't cover this
+          # item (see `ItemPrice`'s own doc).
+          market_value_copper: non_neg_integer() | nil,
           # Every pattern (across every profession) this item teaches
           # — almost always one, but never assumed to be exactly one.
           patterns: [Pattern.t()]

@@ -38,7 +38,8 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
           optional(:min_sold_per_day) => float() | nil,
           optional(:min_price_copper) => non_neg_integer() | nil,
           optional(:max_cost_copper) => non_neg_integer() | nil,
-          optional(:sort_by) => :price | :sold_per_day | :confidence | :cost | :profit,
+          optional(:sort_by) =>
+            :price | :sold_per_day | :confidence | :cost | :profit | :market_value,
           optional(:sort_dir) => :asc | :desc
         }
 
@@ -227,6 +228,7 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   defp sort_by_or_default("confidence"), do: :confidence
   defp sort_by_or_default("cost"), do: :cost
   defp sort_by_or_default("profit"), do: :profit
+  defp sort_by_or_default("market_value"), do: :market_value
   defp sort_by_or_default(_invalid), do: @default_criteria.sort_by
 
   defp sort_dir_or_default("asc"), do: :asc
@@ -318,6 +320,7 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   defp field_value(%RecipeMarketResult{sold_per_day: v}, :sold_per_day), do: v
   defp field_value(%RecipeMarketResult{sale_confidence_pct: v}, :confidence), do: v
   defp field_value(%RecipeMarketResult{profit_copper: v}, :profit), do: v
+  defp field_value(%RecipeMarketResult{market_value_copper: v}, :market_value), do: v
 
   defp field_value(%RecipeMarketResult{market_item: item}, :cost),
     do: RecipeMarketItem.acquire_cost_copper(item)

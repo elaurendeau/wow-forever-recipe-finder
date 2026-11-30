@@ -19,12 +19,20 @@ defmodule WowForeverRecipeFinder.TsmExportParser do
   via the realm selector, never this parser's to make. The snapshot
   defaults to the most-recently-scanned realm (`PriceSnapshot.for_realm/2`
   switches it).
+
+  Also reads `AUCTIONDB_REGION_STAT` (region-wide, like the primary
+  table — unlike `AUCTIONDB_NON_COMMODITY_DATA` this one isn't
+  realm-specific, so there's only ever one to merge in) to fill in
+  `ItemPrice.market_value_copper` — best-effort, same as the recent-
+  value enrichment: a missing/malformed table just leaves every item's
+  `market_value_copper` `nil`, never a parse failure.
   """
 
   alias WowForeverRecipeFinder.{ItemPrice, PriceSnapshot}
 
   @table_name "AUCTIONDB_REGION_SALE"
   @recent_value_table "AUCTIONDB_NON_COMMODITY_DATA"
+  @market_value_table "AUCTIONDB_REGION_STAT"
 
   # One `LoadData("TABLE","Region",[[return {...}]]) --<TABLE,Region,timestamp[,count]>`
   # line. The trailing comment's timestamp (a Unix epoch second) is what
@@ -54,6 +62,12 @@ defmodule WowForeverRecipeFinder.TsmExportParser do
             {:error, {:no_usable_rows, @table_name}}
           else
             {recent_values_by_realm, default_realm} = collect_recent_values(export_text)
+            market_values = collect_market_values(export_text)
+
+            prices_by_item_id =
+              Map.new(prices_by_item_id, fn {wowhead_id, price} ->
+                {wowhead_id, %{price | market_value_copper: Map.get(market_values, wowhead_id)}}
+              end)
 
             snapshot =
               PriceSnapshot.for_realm(
@@ -279,6 +293,43 @@ defmodule WowForeverRecipeFinder.TsmExportParser do
       end
 
     {recent_values_by_realm, default_realm}
+  end
+
+  # Best-effort, same spirit as `collect_recent_values/1` — a missing
+  # or malformed `AUCTIONDB_REGION_STAT` table just means no Market
+  # Value figures this time, never a parse failure for the required
+  # primary table. Region-wide like the primary table (not
+  # realm-specific like `AUCTIONDB_NON_COMMODITY_DATA`), so there's
+  # only ever one table to read, not one per realm to merge.
+  defp collect_market_values(export_text) do
+    case find_table_body(export_text, @market_value_table) do
+      nil ->
+        %{}
+
+      body ->
+        case parse_table_body(body) do
+          {:ok, fields, rows} -> market_values_from_rows(fields, rows)
+          {:error, _reason} -> %{}
+        end
+    end
+  end
+
+  defp market_values_from_rows(fields, rows) do
+    with {:ok, item_idx} <- field_index(fields, "itemString"),
+         {:ok, market_idx} <- field_index(fields, "regionMarketValue") do
+      rows
+      |> Enum.map(&decode_row(&1, fields))
+      |> Enum.reduce(%{}, fn values, acc ->
+        with wowhead_id when is_integer(wowhead_id) <- Enum.at(values, item_idx),
+             market_value when is_integer(market_value) <- Enum.at(values, market_idx) do
+          Map.put(acc, wowhead_id, market_value)
+        else
+          _incomplete_row -> acc
+        end
+      end)
+    else
+      {:error, _reason} -> %{}
+    end
   end
 
   defp recent_values_from_rows(fields, rows) do

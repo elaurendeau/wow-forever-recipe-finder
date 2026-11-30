@@ -28,6 +28,11 @@ defmodule WowForeverRecipeFinder.TsmExportParserTest do
       # base-32 "9C" decodes to 300 (9*32 + 12).
       assert price.recent_value_copper == 300
 
+      # Same item's AUCTIONDB_REGION_STAT row: {itemString: 5571,
+      # regionMarketValue: "9S"} — base-32 "9S" decodes to 316
+      # (9*32 + 28), verified programmatically, not by hand.
+      assert price.market_value_copper == 316
+
       # AUCTIONDB_NON_COMMODITY_DATA only covers non-commodity items —
       # most of the region-wide price map's items (commodities like
       # cloth/ore bars) should have no recent value at all, never a
@@ -90,6 +95,18 @@ defmodule WowForeverRecipeFinder.TsmExportParserTest do
       assert switched.realm == "Stale-OldRealm"
       assert {:ok, price} = PriceSnapshot.fetch_price(switched, 4625)
       assert price.recent_value_copper == 109
+    end
+
+    test "a missing AUCTIONDB_REGION_STAT table leaves market_value_copper nil, never a parse failure" do
+      # multi_realm.lua has no AUCTIONDB_REGION_STAT block at all —
+      # same best-effort spirit as a missing AUCTIONDB_NON_COMMODITY_DATA
+      # table: the primary required table still parses fine, this is
+      # just an optional enrichment with nothing to enrich from.
+      export = read_fixture!("multi_realm.lua")
+
+      assert {:ok, snapshot} = TsmExportParser.parse(export)
+      assert {:ok, price} = PriceSnapshot.fetch_price(snapshot, 4625)
+      assert price.market_value_copper == nil
     end
 
     test "a single-realm export reports that realm as the only one available" do

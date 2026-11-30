@@ -11,6 +11,12 @@ defmodule WowForeverRecipeFinder.RecipeMarket do
   every other page) and the main catalog gateway for the
   teaches-what-pattern join — this context's only job is combining
   the two, not duplicating either.
+
+  `market_value_copper` is always TSM's own "Market Value" figure
+  (see `ItemPrice`'s own doc) regardless of which `price_basis` the
+  visitor has chosen for `price_copper` — a steadier reference figure
+  to sanity-check a possibly-sporadic Sell price against, not another
+  basis choice.
   """
 
   alias WowForeverRecipeFinder.{
@@ -58,14 +64,14 @@ defmodule WowForeverRecipeFinder.RecipeMarket do
           %{optional(pos_integer()) => [WowForeverRecipeFinder.Pattern.t()]}
         ) :: RecipeMarketResult.t()
   def compute_result(market_item, snapshot, price_basis, patterns_by_wowhead_id) do
-    {price, sold_per_day, confidence} =
+    {price, sold_per_day, confidence, market_value} =
       case PriceSnapshot.fetch_price(snapshot, market_item.wowhead_id) do
         {:ok, item_price} ->
           {price_for_basis(item_price, price_basis), item_price.sold_per_day,
-           item_price.sale_confidence_pct}
+           item_price.sale_confidence_pct, item_price.market_value_copper}
 
         :error ->
-          {nil, nil, nil}
+          {nil, nil, nil, nil}
       end
 
     %RecipeMarketResult{
@@ -74,6 +80,7 @@ defmodule WowForeverRecipeFinder.RecipeMarket do
       sold_per_day: sold_per_day,
       sale_confidence_pct: confidence,
       profit_copper: profit_copper(price, RecipeMarketItem.acquire_cost_copper(market_item)),
+      market_value_copper: market_value,
       patterns: Map.get(patterns_by_wowhead_id, market_item.wowhead_id, [])
     }
   end

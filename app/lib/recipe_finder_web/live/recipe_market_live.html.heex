@@ -266,6 +266,14 @@
             >
               Sell{sort_indicator(@filter, :price)}
             </th>
+            <th
+              class={th_class(@filter, :market_value)}
+              phx-click="sort_by"
+              phx-value-field="market_value"
+              title="TSM's own Market Value — a 14-day weighted average favoring the most recent ~3 days. A steadier reference to sanity-check Sell against before treating it as a real trend."
+            >
+              Market Avg{sort_indicator(@filter, :market_value)}
+            </th>
             <th class="rf-th-filterable">
               <span phx-click="toggle_stock_filter">
                 Limited
@@ -348,6 +356,7 @@
             <td></td>
             <td></td>
             <td></td>
+            <td></td>
           </tr>
         </thead>
         <tbody id="recipe-market-table-body" phx-hook="WritRowHover">
@@ -401,6 +410,7 @@
                 <% end %>
               </td>
               <td class="num">{format_copper(r.price_copper)}</td>
+              <td class="num rf-muted">{format_copper(r.market_value_copper)}</td>
               <% {stock_kind, stock_label} = stock_status_cell(r.market_item) %>
               <td class={stock_kind == :muted && "rf-muted"}>{stock_label}</td>
               <td class={[

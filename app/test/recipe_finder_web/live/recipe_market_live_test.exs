@@ -175,6 +175,31 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLiveTest do
     refute html =~ "19s 0c"
   end
 
+  test "Market Avg column shows TSM's own Market Value, independent of the chosen price basis", %{
+    conn: conn
+  } do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+    html = upload_tsm_export(view)
+
+    # item 9304's AUCTIONDB_REGION_STAT row: regionMarketValue "21K" =
+    # 2100 copper = 21s 0c. Stays the same across a basis switch, since
+    # it's TSM's own figure, not derived from @price_basis at all.
+    assert html =~ "21s 0c"
+
+    html = view |> element("button.rf-side-chip", "Region Sale Avg") |> render_click()
+
+    assert html =~ "21s 0c"
+  end
+
+  test "sorting by Market Avg", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+    upload_tsm_export(view)
+
+    html = view |> element("th", "Market Avg") |> render_click()
+
+    assert html =~ "Market Avg ▼"
+  end
+
   test "clicking Locations opens a popup with a real copyable /way waypoint", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/recipe-market")
 

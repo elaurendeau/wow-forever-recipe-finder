@@ -21,7 +21,8 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilterTest do
       },
       price_copper: Keyword.get(opts, :price),
       sold_per_day: Keyword.get(opts, :spd),
-      profit_copper: Keyword.get(opts, :profit)
+      profit_copper: Keyword.get(opts, :profit),
+      market_value_copper: Keyword.get(opts, :market_value)
     }
   end
 
@@ -129,6 +130,20 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilterTest do
 
     asc = RecipeMarketFilter.apply(results, %{sort_by: :profit, sort_dir: :asc})
     assert Enum.map(asc, & &1.market_item.display_name) == ["Losing", "Profitable", "Unknown"]
+  end
+
+  test "sorting by market_value, both directions, nils always last" do
+    results = [
+      result("High", :vendor, market_value: 1000),
+      result("Unknown", :vendor, market_value: nil),
+      result("Low", :vendor, market_value: 10)
+    ]
+
+    desc = RecipeMarketFilter.apply(results, %{sort_by: :market_value, sort_dir: :desc})
+    assert Enum.map(desc, & &1.market_item.display_name) == ["High", "Low", "Unknown"]
+
+    asc = RecipeMarketFilter.apply(results, %{sort_by: :market_value, sort_dir: :asc})
+    assert Enum.map(asc, & &1.market_item.display_name) == ["Low", "High", "Unknown"]
   end
 
   test "zone filter" do
