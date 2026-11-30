@@ -77,6 +77,22 @@ defmodule WowForeverRecipeFinderWeb.ProfessionLevelingLiveTest do
     # is reagents-only): Early Robe sells at 95c recent x 8 crafts =
     # 760c, minus its 80c reagent-only total cost = 680c = 6s 80c.
     assert html =~ ~r{Early Robe.*?6s 80c}s
+
+    # Recipe cost is its own column — Later Robe's one-time purchase
+    # (item 9304, Recent Value 1900c), shown plainly, not folded into
+    # another figure.
+    assert html =~ ~r{Later Robe.*?19s 0c}s
+
+    # Profit (excl. recipe) leaves the one-time purchase out entirely:
+    # Later Robe sells at 480c recent x 6 crafts = 2880c, minus its 60c
+    # reagent-only total (10c x 6) = 2820c = 28s 20c — very different
+    # from Total profit/loss's 920c = 9s 20c (2880c - 1960c, which
+    # includes the 1900c recipe cost). This is the regression case: a
+    # visitor reported a real recipe looking unprofitable in Total
+    # profit/loss purely because of its own one-time purchase cost,
+    # even though every individual craft was profitable on reagents
+    # alone — this column is the other half of that picture.
+    assert html =~ ~r{Later Robe.*?28s 20c}s
   end
 
   test "recommends the least-bad losing recipe, clearly marked, instead of a gap",

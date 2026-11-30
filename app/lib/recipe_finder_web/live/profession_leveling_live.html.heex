@@ -125,6 +125,12 @@
             <th>Recipe</th>
             <th class="num">Sold/day</th>
             <th class="num">Profit/craft</th>
+            <th
+              class="num"
+              title="The recipe's own one-time Auction House purchase, if it has one — never included in Profit/craft (reagents only)"
+            >
+              Recipe cost
+            </th>
             <th class="num" title="Estimated — see the note above the table">Est. crafts</th>
             <th
               class="num"
@@ -140,6 +146,12 @@
               title="Estimated — total sell minus total cost, including the recipe's own one-time purchase (unlike Profit/craft, which only covers reagents)"
             >
               Total profit/loss
+            </th>
+            <th
+              class="num"
+              title="Estimated — total sell minus reagent cost only, the recipe's own one-time purchase left out entirely. 'Worth it on reagents alone,' e.g. if you already own the recipe."
+            >
+              Profit (excl. recipe)
             </th>
             <th></th>
           </tr>
@@ -192,6 +204,7 @@
                 ]}>
                   {format_profit(segment.result.profit_result.net_profit_per_unit_copper)}
                 </td>
+                <td class="num rf-muted">{format_copper(segment.result.recipe_cost_copper)}</td>
                 <td class="num rf-muted">~{crafts_needed(segment)}</td>
                 <td class="num rf-muted">
                   {format_copper(
@@ -212,6 +225,18 @@
                 ]}>
                   {format_copper(total_profit)}
                 </td>
+                <% profit_excl_recipe =
+                  LevelingResult.total_profit_excluding_recipe_copper(
+                    segment.result,
+                    crafts_needed(segment)
+                  ) %>
+                <td class={[
+                  "num",
+                  profit_excl_recipe > 0 && "rf-profit-pos",
+                  profit_excl_recipe <= 0 && "rf-profit-neg"
+                ]}>
+                  {format_copper(profit_excl_recipe)}
+                </td>
                 <td class="num">
                   <button
                     type="button"
@@ -226,7 +251,7 @@
             <% else %>
               <tr class="rf-leveling-gap">
                 <td class="num">{skill_range_label(segment.from_skill, segment.to_skill)}</td>
-                <td colspan="8">
+                <td colspan="10">
                   No recipe is both still in range here and has a known price and reagent cost to
                   compute a profit (or loss) from.
                 </td>

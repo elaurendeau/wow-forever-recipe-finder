@@ -133,4 +133,27 @@ defmodule WowForeverRecipeFinder.LevelingResult do
       cost -> total_sell_copper(result, crafts) - cost
     end
   end
+
+  @doc """
+  Total profit across `crafts` crafts with the recipe's own one-time
+  purchase left out entirely — total sell minus the reagent total
+  only, same shape as `total_profit_copper/2` minus its one-time
+  add-on. Unlike `total_profit_copper/2`, never `nil`: it never depends
+  on the recipe's own price being known in the first place.
+
+  Added directly after a reported real case: "Herbalist's Gloves"
+  costs 4g 75s to buy (`recipe_cost_item`, a one-time AH purchase) but
+  only ~15 crafts fit in its own skill segment, so that one-time cost
+  made `total_profit_copper/2` deeply negative for the segment even
+  though every individual craft was profitable on reagents alone
+  (`profit_result.net_profit_per_unit_copper` positive) — exactly what
+  a visitor noticed didn't match TSM's own addon tooltip, which never
+  accounts for the recipe's own purchase cost at all. This is the
+  other half of that picture: "worth it if you already own the
+  recipe, or don't care about recouping its one-time cost from this
+  segment alone."
+  """
+  @spec total_profit_excluding_recipe_copper(t(), pos_integer()) :: integer()
+  def total_profit_excluding_recipe_copper(%__MODULE__{} = result, crafts),
+    do: total_sell_copper(result, crafts) - total_reagent_cost_copper(result, crafts)
 end

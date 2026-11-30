@@ -650,6 +650,52 @@ defmodule WowForeverRecipeFinder.ProfessionLevelingTest do
     end
   end
 
+  describe "LevelingResult.total_profit_excluding_recipe_copper/2" do
+    test "same as total_profit_copper/2 for a trainer recipe — no one-time purchase to exclude" do
+      result = cost_result(source: :trainer, price_copper: 100, mat_cost_copper: 10)
+
+      assert LevelingResult.total_profit_excluding_recipe_copper(result, 5) == 450
+    end
+
+    test "leaves the recipe's own one-time purchase out, unlike total_profit_copper/2" do
+      # Regression test for the real reported case: "Herbalist's
+      # Gloves" costs 4g75s to buy but only fits ~15 crafts in its own
+      # skill segment, so total_profit_copper/2 goes deeply negative
+      # even though every craft is individually profitable on reagents
+      # alone — this is the other half of that picture.
+      item = %RecipeCostItem{wowhead_id: 2, display_name: "Pattern: Test"}
+
+      result =
+        cost_result(
+          source: :vendor,
+          recipe_cost_item: item,
+          recipe_cost_copper: 200,
+          price_copper: 100,
+          mat_cost_copper: 10
+        )
+
+      # sell: 100 * 5 = 500; reagent cost only: 10 * 5 = 50 (the 200
+      # one-time recipe cost never enters this figure at all)
+      assert LevelingResult.total_profit_excluding_recipe_copper(result, 5) == 450
+    end
+
+    test "never nil, unlike total_profit_copper/2 — doesn't depend on the recipe's own price being known" do
+      item = %RecipeCostItem{wowhead_id: 2, display_name: "Pattern: Test"}
+
+      result =
+        cost_result(
+          source: :vendor,
+          recipe_cost_item: item,
+          recipe_cost_copper: nil,
+          price_copper: 100,
+          mat_cost_copper: 10
+        )
+
+      assert LevelingResult.total_profit_excluding_recipe_copper(result, 5) == 450
+      assert LevelingResult.total_profit_copper(result, 5) == nil
+    end
+  end
+
   describe "LevelingShoppingList" do
     test "a trainer recipe's lines are just its reagents, scaled by crafts needed" do
       p = pattern(wowhead_id: 1, skill: 1, source: :trainer)
