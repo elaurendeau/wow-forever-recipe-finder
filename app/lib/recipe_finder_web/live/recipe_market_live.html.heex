@@ -183,8 +183,45 @@
                 <% end %>
               </div>
             </th>
-            <th class={th_class(@filter, :cost)} phx-click="sort_by" phx-value-field="cost">
-              Cost{sort_indicator(@filter, :cost)}
+            <th class="rf-th-filterable">
+              <span phx-click="toggle_zone_filter">
+                Zone
+                <span class="rf-th-filter-count">
+                  ({MapSet.size(@filter.zones)}/{length(known_zones(@results, @world_map))})
+                </span>
+                <span class="rf-th-caret">▾</span>
+              </span>
+              <div
+                id="zone-filter-dropdown"
+                phx-hook="ThDropdown"
+                class={[
+                  "rf-th-dropdown rf-th-dropdown-scroll",
+                  !@zone_filter_open? && "rf-hidden"
+                ]}
+              >
+                <div class="rf-th-dropdown-actions">
+                  <button type="button" phx-click="select_all_zones">All</button>
+                  <button type="button" phx-click="clear_all_zones">None</button>
+                  <button
+                    type="button"
+                    class="rf-th-dropdown-close"
+                    phx-click="toggle_zone_filter"
+                    aria-label="Close"
+                  >
+                    &times;
+                  </button>
+                </div>
+                <%= for {zone_id, label} <- known_zones(@results, @world_map) do %>
+                  <label class="rf-th-dropdown-option">
+                    <input
+                      type="checkbox"
+                      name="filter[zones][]"
+                      value={zone_id}
+                      checked={MapSet.member?(@filter.zones, zone_id)}
+                    /> {label}
+                  </label>
+                <% end %>
+              </div>
             </th>
             <th
               class={th_class(@filter, :sold_per_day)}
@@ -200,8 +237,58 @@
             >
               Confidence{sort_indicator(@filter, :confidence)}
             </th>
-            <th class={th_class(@filter, :price)} phx-click="sort_by" phx-value-field="price">
-              Price{sort_indicator(@filter, :price)}
+            <th
+              class={th_class(@filter, :cost)}
+              phx-click="sort_by"
+              phx-value-field="cost"
+              title="What you'd pay to acquire it."
+            >
+              Buy{sort_indicator(@filter, :cost)}
+            </th>
+            <th
+              class={th_class(@filter, :price)}
+              phx-click="sort_by"
+              phx-value-field="price"
+              title="Its current Auction House price."
+            >
+              Sell{sort_indicator(@filter, :price)}
+            </th>
+            <th class="rf-th-filterable">
+              <span phx-click="toggle_stock_filter">
+                Limited
+                <span class="rf-th-filter-count">
+                  ({MapSet.size(@filter.stock_statuses)}/{length(known_stock_statuses())})
+                </span>
+                <span class="rf-th-caret">▾</span>
+              </span>
+              <div
+                id="stock-filter-dropdown"
+                phx-hook="ThDropdown"
+                class={["rf-th-dropdown", !@stock_filter_open? && "rf-hidden"]}
+              >
+                <div class="rf-th-dropdown-actions">
+                  <button type="button" phx-click="select_all_stock">All</button>
+                  <button type="button" phx-click="clear_all_stock">None</button>
+                  <button
+                    type="button"
+                    class="rf-th-dropdown-close"
+                    phx-click="toggle_stock_filter"
+                    aria-label="Close"
+                  >
+                    &times;
+                  </button>
+                </div>
+                <%= for status <- known_stock_statuses() do %>
+                  <label class="rf-th-dropdown-option">
+                    <input
+                      type="checkbox"
+                      name="filter[stock_statuses][]"
+                      value={status}
+                      checked={MapSet.member?(@filter.stock_statuses, status)}
+                    /> {stock_status_label(status)}
+                  </label>
+                <% end %>
+              </div>
             </th>
             <th
               class={th_class(@filter, :profit)}
@@ -219,14 +306,7 @@
             <td></td>
             <td></td>
             <td></td>
-            <td>
-              <input
-                type="text"
-                name="filter[max_cost_copper]"
-                placeholder="max"
-                value={@filter.max_cost_copper}
-              />
-            </td>
+            <td></td>
             <td>
               <input
                 type="text"
@@ -239,11 +319,20 @@
             <td>
               <input
                 type="text"
+                name="filter[max_cost_copper]"
+                placeholder="max"
+                value={@filter.max_cost_copper}
+              />
+            </td>
+            <td>
+              <input
+                type="text"
                 name="filter[min_price_copper]"
                 placeholder="min"
                 value={@filter.min_price_copper}
               />
             </td>
+            <td></td>
             <td></td>
             <td></td>
           </tr>
@@ -286,6 +375,9 @@
                   {acquire_method_label(r.market_item)}
                 </span>
               </td>
+              <td class="rf-muted">{zone_cell(r.market_item, @world_map)}</td>
+              <td class="num">{format_number(r.sold_per_day)}</td>
+              <td class="num rf-muted">{format_pct(r.sale_confidence_pct)}</td>
               <td class={kind == :pending && "rf-muted"}>
                 <%= if kind == :pending do %>
                   <span class="rf-source-pill" title="This item hasn't been captured yet.">
@@ -295,9 +387,9 @@
                   {label}
                 <% end %>
               </td>
-              <td class="num">{format_number(r.sold_per_day)}</td>
-              <td class="num rf-muted">{format_pct(r.sale_confidence_pct)}</td>
               <td class="num">{format_copper(r.price_copper)}</td>
+              <% {stock_kind, stock_label} = stock_status_cell(r.market_item) %>
+              <td class={stock_kind == :muted && "rf-muted"}>{stock_label}</td>
               <td class={[
                 "num",
                 r.profit_copper && r.profit_copper > 0 && "rf-profit-pos",

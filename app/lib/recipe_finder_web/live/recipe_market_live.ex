@@ -59,9 +59,12 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
         # RecipeMarketFilter's moduledoc for why Method is the only
         # acquisition filter now (Source used to be a second, ANDed
         # one, which was confusing in practice).
-        method_filter_open?: false
+        method_filter_open?: false,
+        zone_filter_open?: false,
+        stock_filter_open?: false
       )
       |> recompute_results()
+      |> ensure_zones_initialized()
       |> allow_upload(:tsm_export, accept: ~w(.lua), max_entries: 1, max_file_size: 20_000_000)
 
     {:ok, socket}
@@ -147,6 +150,8 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
       |> Map.merge(%{
         search: Map.get(params, "search", socket.assigns.filter.search),
         acquire_methods: MapSet.new(Map.get(params, "acquire_methods", [])),
+        zones: MapSet.new(Enum.map(Map.get(params, "zones", []), &String.to_integer/1)),
+        stock_statuses: MapSet.new(Map.get(params, "stock_statuses", [])),
         min_sold_per_day: parse_float(Map.get(params, "min_sold_per_day")),
         min_price_copper: parse_int(Map.get(params, "min_price_copper")),
         max_cost_copper: parse_int(Map.get(params, "max_cost_copper"))
@@ -180,7 +185,7 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
         {:error, _reason} -> socket.assigns.filter
       end
 
-    {:noreply, assign(socket, filter: filter)}
+    {:noreply, socket |> assign(filter: filter) |> ensure_zones_initialized()}
   end
 
   # Opens the per-item "where to get it" popup — the visitor's own
@@ -258,6 +263,38 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
     {:noreply, persist_filter(socket, filter)}
   end
 
+  # The Zone column's own Excel-style filter dropdown — same mechanism
+  # as Method's, just over a data-dependent list (every zone the
+  # current catalog actually has a location in) instead of a small
+  # fixed enum.
+  def handle_event("toggle_zone_filter", _params, socket) do
+    {:noreply, assign(socket, zone_filter_open?: not socket.assigns.zone_filter_open?)}
+  end
+
+  def handle_event("select_all_zones", _params, socket) do
+    filter = %{socket.assigns.filter | zones: MapSet.new(known_zone_ids(socket))}
+    {:noreply, persist_filter(socket, filter)}
+  end
+
+  def handle_event("clear_all_zones", _params, socket) do
+    filter = %{socket.assigns.filter | zones: MapSet.new()}
+    {:noreply, persist_filter(socket, filter)}
+  end
+
+  def handle_event("toggle_stock_filter", _params, socket) do
+    {:noreply, assign(socket, stock_filter_open?: not socket.assigns.stock_filter_open?)}
+  end
+
+  def handle_event("select_all_stock", _params, socket) do
+    filter = %{socket.assigns.filter | stock_statuses: MapSet.new(known_stock_statuses())}
+    {:noreply, persist_filter(socket, filter)}
+  end
+
+  def handle_event("clear_all_stock", _params, socket) do
+    filter = %{socket.assigns.filter | stock_statuses: MapSet.new()}
+    {:noreply, persist_filter(socket, filter)}
+  end
+
   defp load_export(socket, export_text, captured_at, saved_realm) do
     case ProfitComputation.parse_export(export_text) do
       {:ok, snapshot} ->
@@ -301,6 +338,35 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
     |> push_event("store_filter", %{filter: Jason.encode!(RecipeMarketFilter.to_storable(filter))})
   end
 
+  # `filter.zones` starts `nil` (RecipeMarketFilter's own "no
+  # restriction, dataset unknown" default — there's no static
+  # `@known_zones` the way there is for Method). The first time results
+  # are available (mount, or a restored filter that itself had zones
+  # untouched), fill it in with every zone the current catalog actually
+  # has, so it behaves as a concrete, checkable set from then on —
+  # `nil` would otherwise need special-casing in every place that
+  # renders/toggles individual zone checkboxes.
+  defp ensure_zones_initialized(socket) do
+    if is_nil(socket.assigns.filter.zones) do
+      filter = %{socket.assigns.filter | zones: MapSet.new(known_zone_ids(socket))}
+      assign(socket, filter: filter)
+    else
+      socket
+    end
+  end
+
+  defp known_zone_ids(socket) do
+    socket
+    |> known_zones()
+    |> Enum.map(fn {id, _label} -> id end)
+  end
+
+  defp known_zones(socket), do: known_zones(socket.assigns.results, socket.assigns.world_map)
+  defp known_zones(_results, nil), do: []
+
+  defp known_zones(results, world_map),
+    do: RecipeMarketMapPlacement.known_zones(results, world_map)
+
   defp parse_float(nil), do: nil
   defp parse_float(""), do: nil
 
@@ -334,6 +400,7 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
   defp format_parse_error(_other), do: "Couldn't read this file as a TSM export."
 
   defp known_acquire_methods, do: RecipeMarketFilter.known_acquire_methods()
+  defp known_stock_statuses, do: RecipeMarketFilter.known_stock_statuses()
 
   defp method_checkbox_label("gold"), do: "Gold"
   defp method_checkbox_label("currency"), do: "Currency"
@@ -341,6 +408,18 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
   defp method_checkbox_label("drop"), do: "Drop"
   defp method_checkbox_label("quest"), do: "Quest"
   defp method_checkbox_label("pending"), do: "Pending"
+
+  defp stock_status_label("limited"), do: "Limited"
+  defp stock_status_label("unlimited"), do: "Unlimited"
+  defp stock_status_label("unknown"), do: "Unknown"
+
+  defp stock_status_cell(market_item) do
+    case RecipeMarketItem.stock_status(market_item) do
+      :limited -> {:known, "Limited"}
+      :unlimited -> {:muted, "Unlimited"}
+      :unknown -> {:muted, "—"}
+    end
+  end
 
   # LiveView's connected-mount diff for the unfiltered 1,502-row table
   # takes several seconds for the client to apply (confirmed via
@@ -492,6 +571,25 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
   defp format_coord(value), do: :erlang.float_to_binary(value * 1.0, [:compact, decimals: 1])
 
   defp zone_name(zone_id, world_map), do: RecipeMarketMapPlacement.zone_name(zone_id, world_map)
+
+  # Every zone name an item's own locations resolve to, comma-joined —
+  # an item can have several (different sellers/drop mobs in
+  # different zones). "—" for an item with no known location at all,
+  # never a blank cell with no explanation.
+  defp zone_cell(_market_item, nil), do: "—"
+
+  defp zone_cell(market_item, world_map) do
+    case RecipeMarketItem.zone_ids(market_item) do
+      [] ->
+        "—"
+
+      ids ->
+        ids
+        |> Enum.map(&(zone_name(&1, world_map) || "Zone ##{&1}"))
+        |> Enum.sort()
+        |> Enum.join(", ")
+    end
+  end
 
   # Everything below here is the interactive map — SVG path/view-box
   # formatting and pin/panel lookups, all pure view-formatting per

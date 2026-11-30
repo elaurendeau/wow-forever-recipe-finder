@@ -102,4 +102,44 @@ defmodule WowForeverRecipeFinder.RecipeMarketItem do
       _unknown_gold_value -> nil
     end
   end
+
+  @doc """
+  Every distinct zone id this item has a known location in — an item
+  can have several locations (several sellers, or separate
+  Alliance/Horde quest versions), possibly across different zones, so
+  this is a list, not a single value. `[]` for an item with no known
+  location at all, never a guess. Used by the Zone filter/column;
+  resolving an id to a real zone *name* needs the `WorldMap`, so that
+  happens in the LiveView layer (`RecipeMarketMapPlacement`), not here
+  — this module has no gateway dependency.
+  """
+  @spec zone_ids(t()) :: [integer()]
+  def zone_ids(%__MODULE__{locations: locations}) do
+    locations
+    |> Enum.map(& &1.zone_id)
+    |> Enum.reject(&is_nil/1)
+    |> Enum.uniq()
+  end
+
+  @type stock_status :: :limited | :unlimited | :unknown
+
+  @doc """
+  Whether this item's vendor stock is known to be capped (Wowhead's
+  own "Limited Supply" tag — restocks over time, can sell out) —
+  aggregated across every location, since different sellers of the
+  same item can have different stock status. `:limited` if *any*
+  location is known limited (a real "watch out, this one can run out"
+  signal even if another seller isn't); `:unlimited` only once every
+  location with a recorded value says so; `:unknown` when no location
+  has a recorded value either way. Never a guess at an unrecorded
+  location's status.
+  """
+  @spec stock_status(t()) :: stock_status()
+  def stock_status(%__MODULE__{locations: locations}) do
+    cond do
+      Enum.any?(locations, &(&1.limited_stock == true)) -> :limited
+      Enum.any?(locations, &(&1.limited_stock == false)) -> :unlimited
+      true -> :unknown
+    end
+  end
 end

@@ -1,7 +1,7 @@
 defmodule WowForeverRecipeFinder.RecipeMarketItemTest do
   use ExUnit.Case, async: true
 
-  alias WowForeverRecipeFinder.RecipeMarketItem
+  alias WowForeverRecipeFinder.{RecipeMarketItem, RecipeMarketLocation}
 
   defp item(opts) do
     %RecipeMarketItem{
@@ -11,7 +11,17 @@ defmodule WowForeverRecipeFinder.RecipeMarketItemTest do
       source: Keyword.get(opts, :source),
       vendor_price_copper: Keyword.get(opts, :vendor_price_copper),
       vendor_currency_cost: Keyword.get(opts, :vendor_currency_cost, []),
-      vendor_item_cost: Keyword.get(opts, :vendor_item_cost, [])
+      vendor_item_cost: Keyword.get(opts, :vendor_item_cost, []),
+      locations: Keyword.get(opts, :locations, [])
+    }
+  end
+
+  defp location(opts) do
+    %RecipeMarketLocation{
+      friendly_to: [],
+      role: [],
+      zone_id: Keyword.get(opts, :zone_id),
+      limited_stock: Keyword.get(opts, :limited_stock)
     }
   end
 
@@ -75,6 +85,53 @@ defmodule WowForeverRecipeFinder.RecipeMarketItemTest do
 
     test "nil for a pending item" do
       assert RecipeMarketItem.acquire_cost_copper(item(source: :vendor)) == nil
+    end
+  end
+
+  describe "zone_ids/1" do
+    test "every distinct zone id across every location, deduplicated" do
+      item =
+        item(
+          locations: [
+            location(zone_id: 14),
+            location(zone_id: 17),
+            location(zone_id: 14)
+          ]
+        )
+
+      assert Enum.sort(RecipeMarketItem.zone_ids(item)) == [14, 17]
+    end
+
+    test "a location with no zone id is excluded, not a nil entry" do
+      item = item(locations: [location(zone_id: nil), location(zone_id: 14)])
+
+      assert RecipeMarketItem.zone_ids(item) == [14]
+    end
+
+    test "[] for an item with no locations at all" do
+      assert RecipeMarketItem.zone_ids(item(locations: [])) == []
+    end
+  end
+
+  describe "stock_status/1" do
+    test ":limited when any location is known limited, even if another isn't" do
+      item =
+        item(locations: [location(limited_stock: false), location(limited_stock: true)])
+
+      assert RecipeMarketItem.stock_status(item) == :limited
+    end
+
+    test ":unlimited only once every location with a recorded value says so" do
+      item = item(locations: [location(limited_stock: false), location(limited_stock: false)])
+
+      assert RecipeMarketItem.stock_status(item) == :unlimited
+    end
+
+    test ":unknown when no location has a recorded value either way" do
+      assert RecipeMarketItem.stock_status(item(locations: [location(limited_stock: nil)])) ==
+               :unknown
+
+      assert RecipeMarketItem.stock_status(item(locations: [])) == :unknown
     end
   end
 end

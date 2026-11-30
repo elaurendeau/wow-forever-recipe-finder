@@ -63,6 +63,65 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLiveTest do
     assert html =~ "No seller found"
   end
 
+  test "Buy/Sell column headers, a Zone column, and a Limited column", %{conn: conn} do
+    {:ok, _view, html} = live(conn, ~p"/recipe-market")
+
+    headers =
+      Floki.parse_document!(html)
+      |> Floki.find("thead tr:first-child th")
+      |> Enum.map(&(Floki.text(&1) |> String.trim()))
+
+    assert "Buy" in headers
+    assert Enum.any?(headers, &String.starts_with?(&1, "Sell"))
+    refute "Cost" in headers
+    refute "Price" in headers
+
+    rows = Floki.parse_document!(html) |> Floki.find("table.rf-table tbody tr")
+
+    later_robe_row = Enum.find(rows, &(Floki.text(&1) =~ "Later Robe"))
+    assert Floki.text(later_robe_row) =~ "Durotar"
+    assert Floki.text(later_robe_row) =~ "Limited"
+
+    uncaptured_row = Enum.find(rows, &(Floki.text(&1) =~ "Uncaptured"))
+    # No known location at all → no zone, no stock status — both "—".
+    assert Floki.find(uncaptured_row, "td") |> Enum.map(&Floki.text/1) |> Enum.count(&(&1 == "—")) >
+             0
+  end
+
+  test "zone filter", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    html =
+      view
+      |> form("#filter-form", %{filter: %{zones: ["14"]}})
+      |> render_change()
+
+    assert html =~ "Pattern: Later Robe"
+    # "Uncaptured" has no known location, so it always passes any zone
+    # filter — same "unknown bypasses" rule as Source elsewhere.
+    assert html =~ "Recipe: Uncaptured Item"
+
+    html =
+      view
+      |> form("#filter-form", %{filter: %{zones: []}})
+      |> render_change()
+
+    refute html =~ "Pattern: Later Robe"
+    assert html =~ "Recipe: Uncaptured Item"
+  end
+
+  test "stock status filter", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    html =
+      view
+      |> form("#filter-form", %{filter: %{stock_statuses: ["unknown"]}})
+      |> render_change()
+
+    refute html =~ "Pattern: Later Robe"
+    assert html =~ "Recipe: Uncaptured Item"
+  end
+
   test "AH columns populate after an upload, under the chosen price basis", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/recipe-market")
     html = upload_tsm_export(view)
@@ -233,7 +292,7 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLiveTest do
     # silently reset acquire_methods back to every method, because the
     # checkboxes were removed from the DOM (and so from the submitted
     # form) whenever the dropdown was closed.
-    view |> element(".rf-th-dropdown-close") |> render_click()
+    view |> element("#method-filter-dropdown .rf-th-dropdown-close") |> render_click()
 
     html =
       view

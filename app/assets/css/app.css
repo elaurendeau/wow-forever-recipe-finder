@@ -290,6 +290,13 @@ a {
   cursor: default;
   white-space: normal;
 }
+/* The Zone list is data-dependent (every zone the catalog actually
+   has, ~50), unlike Method/Limited's small fixed enum — scrolls
+   instead of growing the popup past a usable height. */
+.rf-th-dropdown-scroll {
+  max-height: 60vh;
+  overflow-y: auto;
+}
 .rf-th-dropdown-actions {
   display: flex;
   align-items: center;
@@ -297,6 +304,9 @@ a {
   padding-bottom: 6px;
   margin-bottom: 6px;
   border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: var(--surface);
 }
 .rf-th-dropdown-actions button {
   background: none;

@@ -1,7 +1,12 @@
 defmodule WowForeverRecipeFinder.RecipeMarketFilterTest do
   use ExUnit.Case, async: true
 
-  alias WowForeverRecipeFinder.{RecipeMarketFilter, RecipeMarketItem, RecipeMarketResult}
+  alias WowForeverRecipeFinder.{
+    RecipeMarketFilter,
+    RecipeMarketItem,
+    RecipeMarketLocation,
+    RecipeMarketResult
+  }
 
   defp result(name, source, opts \\ []) do
     %RecipeMarketResult{
@@ -11,11 +16,21 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilterTest do
         source: source,
         capture_status: :captured,
         vendor_price_copper: Keyword.get(opts, :vendor_price_copper),
-        vendor_currency_cost: Keyword.get(opts, :vendor_currency_cost, [])
+        vendor_currency_cost: Keyword.get(opts, :vendor_currency_cost, []),
+        locations: Keyword.get(opts, :locations, [])
       },
       price_copper: Keyword.get(opts, :price),
       sold_per_day: Keyword.get(opts, :spd),
       profit_copper: Keyword.get(opts, :profit)
+    }
+  end
+
+  defp location(opts) do
+    %RecipeMarketLocation{
+      friendly_to: [],
+      role: [],
+      zone_id: Keyword.get(opts, :zone_id),
+      limited_stock: Keyword.get(opts, :limited_stock)
     }
   end
 
@@ -116,11 +131,65 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilterTest do
     assert Enum.map(asc, & &1.market_item.display_name) == ["Losing", "Profitable", "Unknown"]
   end
 
+  test "zone filter" do
+    results = [
+      result("Durotar item", :vendor, locations: [location(zone_id: 14)]),
+      result("Elwynn item", :vendor, locations: [location(zone_id: 12)])
+    ]
+
+    filtered = RecipeMarketFilter.apply(results, %{zones: MapSet.new([14])})
+
+    assert Enum.map(filtered, & &1.market_item.display_name) == ["Durotar item"]
+  end
+
+  test "zone filter always shows an item with no known location at all" do
+    results = [
+      result("Durotar item", :vendor, locations: [location(zone_id: 14)]),
+      result("No location known", :vendor, locations: [])
+    ]
+
+    filtered = RecipeMarketFilter.apply(results, %{zones: MapSet.new([999])})
+
+    assert Enum.map(filtered, & &1.market_item.display_name) == ["No location known"]
+  end
+
+  test "zone filter: nil means no restriction (every item passes)" do
+    results = [result("A", :vendor, locations: [location(zone_id: 14)]), result("B", :vendor)]
+
+    filtered = RecipeMarketFilter.apply(results, %{zones: nil})
+
+    assert length(filtered) == 2
+  end
+
+  test "an item with a location in more than one zone matches on any of them" do
+    results = [
+      result("Multi-zone", :vendor, locations: [location(zone_id: 14), location(zone_id: 12)])
+    ]
+
+    filtered = RecipeMarketFilter.apply(results, %{zones: MapSet.new([12])})
+
+    assert Enum.map(filtered, & &1.market_item.display_name) == ["Multi-zone"]
+  end
+
+  test "stock status filter" do
+    results = [
+      result("Limited item", :vendor, locations: [location(limited_stock: true)]),
+      result("Unlimited item", :vendor, locations: [location(limited_stock: false)]),
+      result("Unknown item", :vendor, locations: [])
+    ]
+
+    filtered = RecipeMarketFilter.apply(results, %{stock_statuses: MapSet.new(["limited"])})
+
+    assert Enum.map(filtered, & &1.market_item.display_name) == ["Limited item"]
+  end
+
   describe "to_storable/1 and from_storable/1" do
     test "round-trips every field" do
       criteria = %{
         search: "Robe",
         acquire_methods: MapSet.new(["gold", "quest"]),
+        zones: MapSet.new([14, 17]),
+        stock_statuses: MapSet.new(["limited", "unknown"]),
         min_sold_per_day: 2.5,
         min_price_copper: 100,
         max_cost_copper: 5000,
@@ -134,6 +203,17 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilterTest do
         |> RecipeMarketFilter.from_storable()
 
       assert round_tripped == criteria
+    end
+
+    test "zones round-trips as nil (no restriction) too" do
+      criteria = Map.put(RecipeMarketFilter.default_criteria(), :zones, nil)
+
+      round_tripped =
+        criteria
+        |> RecipeMarketFilter.to_storable()
+        |> RecipeMarketFilter.from_storable()
+
+      assert round_tripped.zones == nil
     end
 
     test "from_storable/1 falls back to default_criteria/0 for a non-map (corrupted storage)" do

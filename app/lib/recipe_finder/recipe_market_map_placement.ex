@@ -19,7 +19,12 @@ defmodule WowForeverRecipeFinder.RecipeMarketMapPlacement do
   never hidden.
   """
 
-  alias WowForeverRecipeFinder.{RecipeMarketLocation, RecipeMarketResult, WorldMap}
+  alias WowForeverRecipeFinder.{
+    RecipeMarketItem,
+    RecipeMarketLocation,
+    RecipeMarketResult,
+    WorldMap
+  }
 
   @type entry :: %{result: RecipeMarketResult.t(), location: RecipeMarketLocation.t()}
 
@@ -101,6 +106,25 @@ defmodule WowForeverRecipeFinder.RecipeMarketMapPlacement do
       %{name: name} -> name
       nil -> nil
     end
+  end
+
+  @doc """
+  Every distinct zone a given result set's items have a known location
+  in, as `{zone_id, label}` pairs sorted by label — for the Zone
+  filter dropdown's own option list (there's no static, compile-time
+  "every zone" constant the way there is for Method, since this
+  depends entirely on what's actually in the catalog). A zone id the
+  world map has no name for still gets a pair (labeled `"Zone #id"`,
+  never silently dropped) — it's a real, distinct, filterable zone
+  even without a friendly name for it.
+  """
+  @spec known_zones([RecipeMarketResult.t()], WorldMap.t()) :: [{integer(), String.t()}]
+  def known_zones(results, %WorldMap{} = world_map) do
+    results
+    |> Enum.flat_map(&RecipeMarketItem.zone_ids(&1.market_item))
+    |> Enum.uniq()
+    |> Enum.map(&{&1, zone_name(&1, world_map) || "Zone ##{&1}"})
+    |> Enum.sort_by(fn {_id, label} -> label end)
   end
 
   defp to_pin({id, grouped}) do

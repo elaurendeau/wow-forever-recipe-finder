@@ -23,10 +23,18 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   alias WowForeverRecipeFinder.{RecipeMarketItem, RecipeMarketResult}
 
   @known_acquire_methods ~w(gold currency item drop quest pending)
+  @known_stock_statuses ~w(limited unlimited unknown)
 
   @type criteria :: %{
           optional(:search) => String.t(),
           optional(:acquire_methods) => MapSet.t(String.t()),
+          # `nil` means "no zone restriction" — unlike acquire_methods/
+          # stock_statuses, the set of real zone ids isn't a small
+          # fixed enum known ahead of time (it depends on whatever the
+          # catalog actually has), so there's no `@known_zones` to
+          # default this to "everything selected" the same way.
+          optional(:zones) => MapSet.t(integer()) | nil,
+          optional(:stock_statuses) => MapSet.t(String.t()),
           optional(:min_sold_per_day) => float() | nil,
           optional(:min_price_copper) => non_neg_integer() | nil,
           optional(:max_cost_copper) => non_neg_integer() | nil,
@@ -37,6 +45,8 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   @default_criteria %{
     search: "",
     acquire_methods: MapSet.new(@known_acquire_methods),
+    zones: nil,
+    stock_statuses: MapSet.new(@known_stock_statuses),
     min_sold_per_day: nil,
     min_price_copper: nil,
     max_cost_copper: nil,
@@ -51,12 +61,17 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   @spec known_acquire_methods() :: [String.t()]
   def known_acquire_methods, do: @known_acquire_methods
 
+  @doc "Every stock-status category a recipe market item can have, for rendering the filter dropdown."
+  @spec known_stock_statuses() :: [String.t()]
+  def known_stock_statuses, do: @known_stock_statuses
+
   @doc """
   A plain, JSON-safe map for persisting criteria to the visitor's own
   browser storage (see `assets/js/app.js`'s `FilterPersistence` hook)
-  — the reverse of `from_storable/1`. `acquire_methods` becomes a
-  plain list (a `MapSet` isn't JSON-safe); every other field is
-  already a plain value.
+  — the reverse of `from_storable/1`. `acquire_methods`/
+  `stock_statuses` become plain lists (a `MapSet` isn't JSON-safe);
+  `zones` becomes a list too, or stays `nil` for "no restriction";
+  every other field is already a plain value.
   """
   @spec to_storable(criteria()) :: map()
   def to_storable(criteria) do
@@ -65,6 +80,8 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
     %{
       "search" => criteria.search,
       "acquire_methods" => MapSet.to_list(criteria.acquire_methods),
+      "zones" => criteria.zones && MapSet.to_list(criteria.zones),
+      "stock_statuses" => MapSet.to_list(criteria.stock_statuses),
       "min_sold_per_day" => criteria.min_sold_per_day,
       "min_price_copper" => criteria.min_price_copper,
       "max_cost_copper" => criteria.max_cost_copper,
@@ -76,16 +93,20 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   @doc """
   The reverse of `to_storable/1` — reads data the visitor's own
   browser handed back, never trusted blindly: an unrecognized
-  acquire-method value is dropped rather than kept, an invalid
-  `sort_by`/`sort_dir` falls back to the default rather than raising,
-  and a non-map argument (corrupted/tampered storage) returns
-  `default_criteria/0` outright.
+  acquire-method/stock-status value is dropped rather than kept, an
+  invalid `sort_by`/`sort_dir` falls back to the default rather than
+  raising, and a non-map argument (corrupted/tampered storage) returns
+  `default_criteria/0` outright. `zones` isn't validated against a
+  known list (there isn't one) — a stale zone id from a since-changed
+  catalog just never matches anything, which is harmless.
   """
   @spec from_storable(term()) :: criteria()
   def from_storable(stored) when is_map(stored) do
     %{
       search: stored["search"] |> to_string(),
       acquire_methods: acquire_methods_from_storable(stored["acquire_methods"]),
+      zones: zones_from_storable(stored["zones"]),
+      stock_statuses: stock_statuses_from_storable(stored["stock_statuses"]),
       min_sold_per_day: numeric_or_nil(stored["min_sold_per_day"]),
       min_price_copper: numeric_or_nil(stored["min_price_copper"]),
       max_cost_copper: numeric_or_nil(stored["max_cost_copper"]),
@@ -103,6 +124,22 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   end
 
   defp acquire_methods_from_storable(_invalid), do: MapSet.new(@known_acquire_methods)
+
+  defp zones_from_storable(zones) when is_list(zones) do
+    zones
+    |> Enum.filter(&is_integer/1)
+    |> MapSet.new()
+  end
+
+  defp zones_from_storable(_invalid), do: nil
+
+  defp stock_statuses_from_storable(statuses) when is_list(statuses) do
+    statuses
+    |> Enum.filter(&(&1 in @known_stock_statuses))
+    |> MapSet.new()
+  end
+
+  defp stock_statuses_from_storable(_invalid), do: MapSet.new(@known_stock_statuses)
 
   defp numeric_or_nil(value) when is_number(value), do: value
   defp numeric_or_nil(_invalid), do: nil
@@ -130,6 +167,8 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   defp matches?(%RecipeMarketResult{} = result, criteria) do
     search_match?(result, criteria.search) and
       acquire_method_match?(result, criteria.acquire_methods) and
+      zone_match?(result, criteria.zones) and
+      stock_status_match?(result, criteria.stock_statuses) and
       threshold_match?(result.sold_per_day, criteria.min_sold_per_day) and
       threshold_match?(result.price_copper, criteria.min_price_copper) and
       max_threshold_match?(
@@ -145,6 +184,23 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
 
   defp acquire_method_match?(%RecipeMarketResult{market_item: item}, acquire_methods),
     do: MapSet.member?(acquire_methods, to_string(RecipeMarketItem.acquire_method(item)))
+
+  # `nil` zones means no restriction. An item with no known location
+  # at all always passes too — it isn't the *wrong* zone, its zone is
+  # simply unknown, and hiding it would misrepresent that as "not
+  # here" (same "unknown bypasses" rule this page already uses
+  # elsewhere, e.g. an uncategorized Source).
+  defp zone_match?(_result, nil), do: true
+
+  defp zone_match?(%RecipeMarketResult{market_item: item}, zones) do
+    case RecipeMarketItem.zone_ids(item) do
+      [] -> true
+      ids -> Enum.any?(ids, &MapSet.member?(zones, &1))
+    end
+  end
+
+  defp stock_status_match?(%RecipeMarketResult{market_item: item}, stock_statuses),
+    do: MapSet.member?(stock_statuses, to_string(RecipeMarketItem.stock_status(item)))
 
   # A threshold that isn't set never excludes a row. A row missing the
   # underlying value (nil) is excluded once a threshold IS set —

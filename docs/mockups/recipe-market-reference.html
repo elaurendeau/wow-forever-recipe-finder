@@ -249,7 +249,7 @@
             <th>Teaches</th>
             <th>Source</th>
             <th class="th-filterable" id="methodHeader">
-              <span id="methodToggle">Method <span class="th-filter-count" id="methodCount">(5/5)</span> ▾</span>
+              <span id="methodToggle">Method <span class="th-filter-count" id="methodCount">(6/6)</span> ▾</span>
               <div class="th-dropdown" id="methodDropdown" hidden>
                 <div class="th-dropdown-actions">
                   <a href="#" id="methodAll">All</a>
@@ -264,19 +264,46 @@
                 <label class="th-dropdown-option"><input type="checkbox" checked data-method="pending"> Pending</label>
               </div>
             </th>
-            <th class="num">Cost</th>
+            <th class="th-filterable" id="zoneHeader">
+              <span id="zoneToggle">Zone <span class="th-filter-count" id="zoneCount">(3/3)</span> ▾</span>
+              <div class="th-dropdown" id="zoneDropdown" hidden>
+                <div class="th-dropdown-actions">
+                  <a href="#" id="zoneAll">All</a>
+                  <a href="#" id="zoneNone">None</a>
+                  <button type="button" class="th-dropdown-close" id="zoneClose">&times;</button>
+                </div>
+                <label class="th-dropdown-option"><input type="checkbox" checked data-zone="Orgrimmar"> Orgrimmar</label>
+                <label class="th-dropdown-option"><input type="checkbox" checked data-zone="Stormwind City"> Stormwind City</label>
+                <label class="th-dropdown-option"><input type="checkbox" checked data-zone="Undercity"> Undercity</label>
+              </div>
+            </th>
             <th class="num">Sold/day ▼</th>
             <th class="num">Confidence</th>
-            <th class="num">Price</th>
+            <th class="num" title="What you'd pay to acquire it.">Buy</th>
+            <th class="num" title="Its current Auction House price.">Sell</th>
+            <th class="th-filterable" id="stockHeader">
+              <span id="stockToggle">Limited <span class="th-filter-count" id="stockCount">(3/3)</span> ▾</span>
+              <div class="th-dropdown" id="stockDropdown" hidden>
+                <div class="th-dropdown-actions">
+                  <a href="#" id="stockAll">All</a>
+                  <a href="#" id="stockNone">None</a>
+                  <button type="button" class="th-dropdown-close" id="stockClose">&times;</button>
+                </div>
+                <label class="th-dropdown-option"><input type="checkbox" checked data-stock="limited"> Limited</label>
+                <label class="th-dropdown-option"><input type="checkbox" checked data-stock="unlimited"> Unlimited</label>
+                <label class="th-dropdown-option"><input type="checkbox" checked data-stock="unknown"> Unknown</label>
+              </div>
+            </th>
             <th class="num" title="(Price after the 5% AH cut) minus the gold acquire cost — blank whenever either side is unknown.">Profit</th>
             <th></th>
           </tr>
           <tr class="filter-row">
-            <td></td><td></td><td></td><td></td><td></td>
+            <td></td><td></td><td></td><td></td><td></td><td></td>
+            <td class="num"><input type="text" placeholder="min"></td>
+            <td></td>
             <td class="num"><input type="text" placeholder="max"></td>
             <td class="num"><input type="text" placeholder="min"></td>
             <td></td>
-            <td class="num"><input type="text" placeholder="min"></td>
             <td></td>
             <td></td>
           </tr>
@@ -329,13 +356,14 @@
       name: "Pattern: Red Linen Vest", teaches: "Red Linen Vest (Tailoring, skill 47)",
       source: "drop", method: "Drop", cost: { kind: "muted", label: "No gold cost (loot)" },
       sold: "0.600", confidence: "92%", price: "2g 10s 0c", profit: "2g 0s 0c",
+      zones: [], stock: { kind: "muted", label: "—" },
       locations: [],
     },
     {
       name: "Formula: Enchant Weapon — Fiery Weapon", teaches: "Enchant Weapon — Fiery Weapon (Enchanting, skill 150)",
       source: "vendor", method: "Gold", cost: { kind: "price", label: "1g 50s 0c" },
       sold: "2.400", confidence: "88%", price: "4g 75s 0c", profit: "3g 1s 25c",
-      npc: "Ogunaro Wolfrunner", zone: "Orgrimmar",
+      zones: ["Orgrimmar"], stock: { kind: "known", label: "Limited" },
       locations: [
         { npc: "Ogunaro Wolfrunner", faction: "horde", zone: "Orgrimmar", price: "1g 50s 0c", quest: null, way: "/way Orgrimmar 44 60", limited: true },
       ],
@@ -344,7 +372,7 @@
       name: "Recipe: Elixir of Minor Defense", teaches: "Elixir of Minor Defense (Alchemy, skill 15)",
       source: "vendor", method: "Currency", cost: { kind: "text", label: "35 × Merchant's Favor" },
       sold: "1.100", confidence: "75%", price: "95s 0c", profit: null,
-      npc: "Lauren Bayn", zone: "Stormwind City",
+      zones: ["Stormwind City", "Undercity"], stock: { kind: "muted", label: "Unlimited" },
       locations: [
         { npc: "Lauren Bayn", faction: "alliance", zone: "Stormwind City", price: null, quest: null, way: "/way Stormwind City 65 32", limited: false },
         { npc: "Lilith Ravensun", faction: "horde", zone: "Undercity", price: null, quest: null, way: "/way Undercity 70 55", limited: false },
@@ -354,6 +382,7 @@
       name: "Plans: Dwarven Hand Cannon", teaches: "Dwarven Hand Cannon (Engineering, skill 155)",
       source: "quest", method: "Pending", cost: { kind: "pending", label: "Not captured yet" },
       sold: "0.150", confidence: "40%", price: "3g 20s 0c", profit: null,
+      zones: [], stock: { kind: "muted", label: "—" },
       locations: [],
     },
   ];
@@ -386,10 +415,12 @@
         <td class="muted-cell">${row.teaches}</td>
         <td><span class="source-pill">${row.source}</span></td>
         <td><span class="source-pill">${row.method}</span></td>
-        <td class="${row.cost.kind === "pending" ? "pending-cell" : ""}">${costCell(row.cost)}</td>
+        <td class="muted-cell">${row.zones.length ? row.zones.join(", ") : "—"}</td>
         <td class="num">${row.sold}</td>
         <td class="num muted-cell">${row.confidence}</td>
+        <td class="${row.cost.kind === "pending" ? "pending-cell" : ""}">${costCell(row.cost)}</td>
         <td class="num">${row.price}</td>
+        <td class="${row.stock.kind === "muted" ? "muted-cell" : ""}">${row.stock.label}</td>
         ${profitCell(row.profit)}
         <td class="num">
           ${row.locations.length ? `<button type="button" class="side-chip" data-row="${i}">Locations (${row.locations.length})</button>` : ""}
@@ -481,31 +512,41 @@
     chip.classList.add("on");
   });
 
-  function updateMethodCount() {
-    const boxes = document.querySelectorAll("#methodDropdown input[type=checkbox]");
-    const checked = [...boxes].filter((b) => b.checked).length;
-    document.getElementById("methodCount").textContent = `(${checked}/${boxes.length})`;
+  // Every column filter dropdown (Method, Zone, Limited) wires up the
+  // same way — toggle/All/None/count/close — so one function handles
+  // all three instead of copy-pasting it.
+  function wireDropdown(prefix) {
+    const dropdown = document.getElementById(`${prefix}Dropdown`);
+    const count = document.getElementById(`${prefix}Count`);
+    const updateCount = () => {
+      const boxes = dropdown.querySelectorAll("input[type=checkbox]");
+      const checked = [...boxes].filter((b) => b.checked).length;
+      count.textContent = `(${checked}/${boxes.length})`;
+    };
+    document.getElementById(`${prefix}Toggle`).addEventListener("click", () => {
+      dropdown.hidden = !dropdown.hidden;
+    });
+    dropdown.addEventListener("click", (e) => e.stopPropagation());
+    document.getElementById(`${prefix}Close`).addEventListener("click", () => {
+      dropdown.hidden = true;
+    });
+    document.getElementById(`${prefix}All`).addEventListener("click", (e) => {
+      e.preventDefault();
+      dropdown.querySelectorAll("input[type=checkbox]").forEach((b) => (b.checked = true));
+      updateCount();
+    });
+    document.getElementById(`${prefix}None`).addEventListener("click", (e) => {
+      e.preventDefault();
+      dropdown.querySelectorAll("input[type=checkbox]").forEach((b) => (b.checked = false));
+      updateCount();
+    });
+    dropdown.querySelectorAll("input[type=checkbox]").forEach((b) => {
+      b.addEventListener("change", updateCount);
+    });
   }
-  document.getElementById("methodToggle").addEventListener("click", () => {
-    document.getElementById("methodDropdown").hidden = !document.getElementById("methodDropdown").hidden;
-  });
-  document.getElementById("methodDropdown").addEventListener("click", (e) => e.stopPropagation());
-  document.getElementById("methodClose").addEventListener("click", () => {
-    document.getElementById("methodDropdown").hidden = true;
-  });
-  document.getElementById("methodAll").addEventListener("click", (e) => {
-    e.preventDefault();
-    document.querySelectorAll("#methodDropdown input[type=checkbox]").forEach((b) => (b.checked = true));
-    updateMethodCount();
-  });
-  document.getElementById("methodNone").addEventListener("click", (e) => {
-    e.preventDefault();
-    document.querySelectorAll("#methodDropdown input[type=checkbox]").forEach((b) => (b.checked = false));
-    updateMethodCount();
-  });
-  document.querySelectorAll("#methodDropdown input[type=checkbox]").forEach((b) => {
-    b.addEventListener("change", updateMethodCount);
-  });
+  wireDropdown("method");
+  wireDropdown("zone");
+  wireDropdown("stock");
 
   render();
   renderMapPanel();
