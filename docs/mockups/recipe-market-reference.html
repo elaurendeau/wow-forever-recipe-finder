@@ -306,6 +306,19 @@
                 <label class="th-dropdown-option"><input type="checkbox" checked data-zone="Undercity"> Undercity</label>
               </div>
             </th>
+            <th class="th-filterable" id="factionHeader">
+              <span id="factionToggle">Faction <span class="th-filter-count" id="factionCount">(3/3)</span> ▾</span>
+              <div class="th-dropdown" id="factionDropdown" hidden>
+                <div class="th-dropdown-actions">
+                  <a href="#" id="factionAll">All</a>
+                  <a href="#" id="factionNone">None</a>
+                  <button type="button" class="th-dropdown-close" id="factionClose">&times;</button>
+                </div>
+                <label class="th-dropdown-option"><input type="checkbox" checked data-faction="alliance"> Alliance</label>
+                <label class="th-dropdown-option"><input type="checkbox" checked data-faction="horde"> Horde</label>
+                <label class="th-dropdown-option"><input type="checkbox" checked data-faction="unknown"> Unknown</label>
+              </div>
+            </th>
             <th class="num">Sold/day ▼</th>
             <th class="num">Confidence</th>
             <th class="num" title="What you'd pay to acquire it.">Buy</th>
@@ -328,7 +341,7 @@
             <th></th>
           </tr>
           <tr class="filter-row">
-            <td></td><td></td><td></td><td></td><td></td><td></td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td>
             <td class="num"><input type="text" placeholder="min"></td>
             <td></td>
             <td class="num"><input type="text" placeholder="max"></td>
@@ -387,14 +400,14 @@
       name: "Pattern: Red Linen Vest", teaches: "Red Linen Vest (Tailoring, skill 47)",
       source: "drop", method: "Drop", cost: { kind: "muted", label: "No gold cost (loot)" },
       sold: "0.600", confidence: "92%", price: "2g 10s 0c", marketAvg: "2g 5s 0c", profit: "2g 0s 0c",
-      zones: [], stock: { kind: "muted", label: "—" },
+      zones: [], faction: "Unknown", stock: { kind: "muted", label: "—" },
       locations: [],
     },
     {
       name: "Formula: Enchant Weapon — Fiery Weapon", teaches: "Enchant Weapon — Fiery Weapon (Enchanting, skill 150)",
       source: "vendor", method: "Gold", cost: { kind: "price", label: "1g 50s 0c" },
       sold: "2.400", confidence: "88%", price: "4g 75s 0c", marketAvg: "4g 40s 0c", profit: "3g 1s 25c",
-      zones: ["Orgrimmar"], stock: { kind: "known", label: "Limited" },
+      zones: ["Orgrimmar"], faction: "Horde", stock: { kind: "known", label: "Limited" },
       locations: [
         { npc: "Ogunaro Wolfrunner", faction: "horde", zone: "Orgrimmar", price: "1g 50s 0c", quest: null, way: "/way Orgrimmar 44 60", limited: true },
       ],
@@ -403,7 +416,7 @@
       name: "Recipe: Elixir of Minor Defense", teaches: "Elixir of Minor Defense (Alchemy, skill 15)",
       source: "vendor", method: "Currency", cost: { kind: "text", label: "35 × Merchant's Favor" },
       sold: "1.100", confidence: "75%", price: "95s 0c", marketAvg: "91s 0c", profit: null,
-      zones: ["Stormwind City", "Undercity"], stock: { kind: "muted", label: "Unlimited" },
+      zones: ["Stormwind City", "Undercity"], faction: "Alliance, Horde", stock: { kind: "muted", label: "Unlimited" },
       locations: [
         { npc: "Lauren Bayn", faction: "alliance", zone: "Stormwind City", price: null, quest: null, way: "/way Stormwind City 65 32", limited: false },
         { npc: "Lilith Ravensun", faction: "horde", zone: "Undercity", price: null, quest: null, way: "/way Undercity 70 55", limited: false },
@@ -413,7 +426,7 @@
       name: "Plans: Dwarven Hand Cannon", teaches: "Dwarven Hand Cannon (Engineering, skill 155)",
       source: "quest", method: "Pending", cost: { kind: "pending", label: "Not captured yet" },
       sold: "0.150", confidence: "40%", price: "3g 20s 0c", marketAvg: "—", profit: null,
-      zones: [], stock: { kind: "muted", label: "—" },
+      zones: [], faction: "Unknown", stock: { kind: "muted", label: "—" },
       locations: [],
     },
   ];
@@ -447,6 +460,7 @@
         <td><span class="source-pill">${row.source}</span></td>
         <td><span class="source-pill">${row.method}</span></td>
         <td class="muted-cell">${row.zones.length ? row.zones.join(", ") : "—"}</td>
+        <td class="${row.faction === "Unknown" ? "muted-cell" : ""}">${row.faction}</td>
         <td class="num">${row.sold}</td>
         <td class="num muted-cell">${row.confidence}</td>
         <td class="${row.cost.kind === "pending" ? "pending-cell" : ""}">${costCell(row.cost)}</td>
@@ -578,6 +592,7 @@
   }
   wireDropdown("method");
   wireDropdown("zone");
+  wireDropdown("faction");
   wireDropdown("stock");
 
   render();

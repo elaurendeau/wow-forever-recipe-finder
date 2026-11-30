@@ -24,17 +24,20 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
 
   @known_acquire_methods ~w(gold currency item drop quest pending)
   @known_stock_statuses ~w(limited unlimited unknown)
+  @known_factions ~w(alliance horde unknown)
 
   @type criteria :: %{
           optional(:search) => String.t(),
           optional(:acquire_methods) => MapSet.t(String.t()),
           # `nil` means "no zone restriction" — unlike acquire_methods/
-          # stock_statuses, the set of real zone ids isn't a small
-          # fixed enum known ahead of time (it depends on whatever the
-          # catalog actually has), so there's no `@known_zones` to
-          # default this to "everything selected" the same way.
+          # stock_statuses/factions, the set of real zone ids isn't a
+          # small fixed enum known ahead of time (it depends on
+          # whatever the catalog actually has), so there's no
+          # `@known_zones` to default this to "everything selected"
+          # the same way.
           optional(:zones) => MapSet.t(integer()) | nil,
           optional(:stock_statuses) => MapSet.t(String.t()),
+          optional(:factions) => MapSet.t(String.t()),
           optional(:min_sold_per_day) => float() | nil,
           optional(:min_price_copper) => non_neg_integer() | nil,
           optional(:max_cost_copper) => non_neg_integer() | nil,
@@ -48,6 +51,7 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
     acquire_methods: MapSet.new(@known_acquire_methods),
     zones: nil,
     stock_statuses: MapSet.new(@known_stock_statuses),
+    factions: MapSet.new(@known_factions),
     min_sold_per_day: nil,
     min_price_copper: nil,
     max_cost_copper: nil,
@@ -66,11 +70,16 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   @spec known_stock_statuses() :: [String.t()]
   def known_stock_statuses, do: @known_stock_statuses
 
+  @doc "Every faction category a recipe market item can have, for rendering the filter dropdown."
+  @spec known_factions() :: [String.t()]
+  def known_factions, do: @known_factions
+
   @type active_filter ::
           {:search, String.t()}
           | {:acquire_methods, pos_integer(), pos_integer()}
           | {:zones, pos_integer(), pos_integer()}
           | {:stock_statuses, pos_integer(), pos_integer()}
+          | {:factions, pos_integer(), pos_integer()}
           | {:min_sold_per_day, float()}
           | {:min_price_copper, non_neg_integer()}
           | {:max_cost_copper, non_neg_integer()}
@@ -103,6 +112,7 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
       selection_active_filter(:acquire_methods, criteria.acquire_methods, @known_acquire_methods),
       zones_active_filter(criteria.zones, known_zone_count),
       selection_active_filter(:stock_statuses, criteria.stock_statuses, @known_stock_statuses),
+      selection_active_filter(:factions, criteria.factions, @known_factions),
       threshold_active_filter(:min_sold_per_day, criteria.min_sold_per_day),
       threshold_active_filter(:min_price_copper, criteria.min_price_copper),
       threshold_active_filter(:max_cost_copper, criteria.max_cost_copper)
@@ -152,6 +162,7 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
       "acquire_methods" => MapSet.to_list(criteria.acquire_methods),
       "zones" => criteria.zones && MapSet.to_list(criteria.zones),
       "stock_statuses" => MapSet.to_list(criteria.stock_statuses),
+      "factions" => MapSet.to_list(criteria.factions),
       "min_sold_per_day" => criteria.min_sold_per_day,
       "min_price_copper" => criteria.min_price_copper,
       "max_cost_copper" => criteria.max_cost_copper,
@@ -189,6 +200,7 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
       acquire_methods: acquire_methods_from_storable(stored["acquire_methods"]),
       zones: zones_from_storable(stored["zones"]),
       stock_statuses: stock_statuses_from_storable(stored["stock_statuses"]),
+      factions: factions_from_storable(stored["factions"]),
       min_sold_per_day: numeric_or_nil(stored["min_sold_per_day"]),
       min_price_copper: numeric_or_nil(stored["min_price_copper"]),
       max_cost_copper: numeric_or_nil(stored["max_cost_copper"]),
@@ -220,6 +232,13 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
 
   defp stock_statuses_from_storable(_invalid), do: MapSet.new(@known_stock_statuses)
 
+  defp factions_from_storable(factions) when is_list(factions) do
+    filtered = factions |> Enum.filter(&(&1 in @known_factions)) |> MapSet.new()
+    if MapSet.size(filtered) == 0, do: MapSet.new(@known_factions), else: filtered
+  end
+
+  defp factions_from_storable(_invalid), do: MapSet.new(@known_factions)
+
   defp numeric_or_nil(value) when is_number(value), do: value
   defp numeric_or_nil(_invalid), do: nil
 
@@ -249,6 +268,7 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
       acquire_method_match?(result, criteria.acquire_methods) and
       zone_match?(result, criteria.zones) and
       stock_status_match?(result, criteria.stock_statuses) and
+      faction_match?(result, criteria.factions) and
       threshold_match?(result.sold_per_day, criteria.min_sold_per_day) and
       threshold_match?(result.price_copper, criteria.min_price_copper) and
       max_threshold_match?(
@@ -281,6 +301,16 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
 
   defp stock_status_match?(%RecipeMarketResult{market_item: item}, stock_statuses),
     do: MapSet.member?(stock_statuses, to_string(RecipeMarketItem.stock_status(item)))
+
+  # An item can genuinely belong to more than one faction bucket at
+  # once (sold by both an Alliance and a separate Horde vendor) — same
+  # "matches on any of them" shape as `zone_match?/2`, not a single
+  # membership test like `acquire_method_match?/2`/`stock_status_match?/2`.
+  defp faction_match?(%RecipeMarketResult{market_item: item}, factions) do
+    item
+    |> RecipeMarketItem.factions()
+    |> Enum.any?(&MapSet.member?(factions, to_string(&1)))
+  end
 
   # A threshold that isn't set never excludes a row. A row missing the
   # underlying value (nil) is excluded once a threshold IS set —

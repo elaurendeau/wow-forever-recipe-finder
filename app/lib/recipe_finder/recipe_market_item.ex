@@ -142,4 +142,25 @@ defmodule WowForeverRecipeFinder.RecipeMarketItem do
       true -> :unknown
     end
   end
+
+  @type faction_category :: RecipeMarketLocation.faction() | :unknown
+
+  @doc """
+  Every faction this item is known buyable/gettable by, aggregated
+  across every location — a recipe sold by both an Alliance vendor and
+  a separate Horde vendor (or a neutral/both-factions NPC) belongs to
+  both `:alliance` and `:horde` at once, same "can have more than one"
+  shape as `zone_ids/1`. `[:unknown]` only when NONE of this item's
+  locations have a recorded faction at all (either no locations, or
+  every location's own `friendly_to` is `[]`) — an explicit, selectable
+  category (same convention as `stock_status/1`'s `:unknown`), never
+  silently merged into "accessible to everyone" or dropped.
+  """
+  @spec factions(t()) :: [faction_category(), ...]
+  def factions(%__MODULE__{locations: locations}) do
+    case locations |> Enum.flat_map(& &1.friendly_to) |> Enum.uniq() |> Enum.sort() do
+      [] -> [:unknown]
+      known -> known
+    end
+  end
 end

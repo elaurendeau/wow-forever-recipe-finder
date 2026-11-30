@@ -28,7 +28,7 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilterTest do
 
   defp location(opts) do
     %RecipeMarketLocation{
-      friendly_to: [],
+      friendly_to: Keyword.get(opts, :friendly_to, []),
       role: [],
       zone_id: Keyword.get(opts, :zone_id),
       limited_stock: Keyword.get(opts, :limited_stock)
@@ -198,6 +198,40 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilterTest do
     assert Enum.map(filtered, & &1.market_item.display_name) == ["Limited item"]
   end
 
+  test "faction filter" do
+    results = [
+      result("Alliance item", :vendor, locations: [location(friendly_to: [:alliance])]),
+      result("Horde item", :vendor, locations: [location(friendly_to: [:horde])]),
+      result("Unknown item", :vendor, locations: [])
+    ]
+
+    filtered = RecipeMarketFilter.apply(results, %{factions: MapSet.new(["alliance"])})
+
+    assert Enum.map(filtered, & &1.market_item.display_name) == ["Alliance item"]
+  end
+
+  test "faction filter: an item sold by both factions matches on either" do
+    results = [
+      result("Both", :vendor, locations: [location(friendly_to: [:alliance, :horde])]),
+      result("Horde only", :vendor, locations: [location(friendly_to: [:horde])])
+    ]
+
+    filtered = RecipeMarketFilter.apply(results, %{factions: MapSet.new(["alliance"])})
+
+    assert Enum.map(filtered, & &1.market_item.display_name) == ["Both"]
+  end
+
+  test "faction filter: an item with no recorded faction on any location only matches Unknown" do
+    results = [
+      result("No faction data", :vendor, locations: [location(zone_id: 14)]),
+      result("Alliance item", :vendor, locations: [location(friendly_to: [:alliance])])
+    ]
+
+    filtered = RecipeMarketFilter.apply(results, %{factions: MapSet.new(["unknown"])})
+
+    assert Enum.map(filtered, & &1.market_item.display_name) == ["No faction data"]
+  end
+
   describe "active_filters/2" do
     test "empty when every dimension is at its default/everything-selected state" do
       criteria = RecipeMarketFilter.default_criteria()
@@ -237,6 +271,13 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilterTest do
       assert RecipeMarketFilter.active_filters(criteria, []) == [{:stock_statuses, 1, 3}]
     end
 
+    test "reports a narrowed factions selection" do
+      criteria =
+        Map.put(RecipeMarketFilter.default_criteria(), :factions, MapSet.new(["alliance"]))
+
+      assert RecipeMarketFilter.active_filters(criteria, []) == [{:factions, 1, 3}]
+    end
+
     test "reports every active threshold" do
       criteria =
         Map.merge(RecipeMarketFilter.default_criteria(), %{
@@ -260,6 +301,7 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilterTest do
         acquire_methods: MapSet.new(["gold", "quest"]),
         zones: MapSet.new([14, 17]),
         stock_statuses: MapSet.new(["limited", "unknown"]),
+        factions: MapSet.new(["alliance"]),
         min_sold_per_day: 2.5,
         min_price_copper: 100,
         max_cost_copper: 5000,
@@ -338,6 +380,13 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilterTest do
 
       assert RecipeMarketFilter.from_storable(stored).acquire_methods ==
                MapSet.new(RecipeMarketFilter.known_acquire_methods())
+    end
+
+    test "from_storable/1 restores an all-unchecked factions list as every faction, not empty" do
+      stored = %{"factions" => []}
+
+      assert RecipeMarketFilter.from_storable(stored).factions ==
+               MapSet.new(RecipeMarketFilter.known_factions())
     end
   end
 end

@@ -18,7 +18,7 @@ defmodule WowForeverRecipeFinder.RecipeMarketItemTest do
 
   defp location(opts) do
     %RecipeMarketLocation{
-      friendly_to: [],
+      friendly_to: Keyword.get(opts, :friendly_to, []),
       role: [],
       zone_id: Keyword.get(opts, :zone_id),
       limited_stock: Keyword.get(opts, :limited_stock)
@@ -132,6 +132,31 @@ defmodule WowForeverRecipeFinder.RecipeMarketItemTest do
                :unknown
 
       assert RecipeMarketItem.stock_status(item(locations: [])) == :unknown
+    end
+  end
+
+  describe "factions/1" do
+    test "every distinct faction across every location" do
+      item =
+        item(
+          locations: [
+            location(friendly_to: [:alliance]),
+            location(friendly_to: [:horde])
+          ]
+        )
+
+      assert RecipeMarketItem.factions(item) == [:alliance, :horde]
+    end
+
+    test "a single location friendly to both factions at once (a neutral NPC)" do
+      item = item(locations: [location(friendly_to: [:alliance, :horde])])
+
+      assert RecipeMarketItem.factions(item) == [:alliance, :horde]
+    end
+
+    test "[:unknown] when no location has a recorded faction at all" do
+      assert RecipeMarketItem.factions(item(locations: [location(friendly_to: [])])) == [:unknown]
+      assert RecipeMarketItem.factions(item(locations: [])) == [:unknown]
     end
   end
 end

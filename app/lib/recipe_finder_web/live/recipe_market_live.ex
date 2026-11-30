@@ -61,7 +61,8 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
         # one, which was confusing in practice).
         method_filter_open?: false,
         zone_filter_open?: false,
-        stock_filter_open?: false
+        stock_filter_open?: false,
+        faction_filter_open?: false
       )
       |> recompute_results()
       |> ensure_zones_initialized()
@@ -152,6 +153,7 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
         acquire_methods: MapSet.new(Map.get(params, "acquire_methods", [])),
         zones: MapSet.new(Enum.map(Map.get(params, "zones", []), &String.to_integer/1)),
         stock_statuses: MapSet.new(Map.get(params, "stock_statuses", [])),
+        factions: MapSet.new(Map.get(params, "factions", [])),
         min_sold_per_day: parse_float(Map.get(params, "min_sold_per_day")),
         min_price_copper: parse_int(Map.get(params, "min_price_copper")),
         max_cost_copper: parse_int(Map.get(params, "max_cost_copper"))
@@ -295,6 +297,24 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
     {:noreply, persist_filter(socket, filter)}
   end
 
+  # The Faction column's own Excel-style filter dropdown — the
+  # visitor directly asked "I want to know the vendor is accessible by
+  # which faction," then confirmed they wanted it as a real filter,
+  # same pattern as Method/Zone/Limited.
+  def handle_event("toggle_faction_filter", _params, socket) do
+    {:noreply, assign(socket, faction_filter_open?: not socket.assigns.faction_filter_open?)}
+  end
+
+  def handle_event("select_all_factions", _params, socket) do
+    filter = %{socket.assigns.filter | factions: MapSet.new(known_factions())}
+    {:noreply, persist_filter(socket, filter)}
+  end
+
+  def handle_event("clear_all_factions", _params, socket) do
+    filter = %{socket.assigns.filter | factions: MapSet.new()}
+    {:noreply, persist_filter(socket, filter)}
+  end
+
   # The "Clear all filters" button on the active-filters banner — the
   # visitor asked for the banner itself after being confused by a
   # silently-narrowed filter (restored from their own browser storage)
@@ -395,6 +415,7 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
   defp active_filter_label({:acquire_methods, n, total}), do: "Method #{n}/#{total}"
   defp active_filter_label({:zones, n, total}), do: "Zone #{n}/#{total}"
   defp active_filter_label({:stock_statuses, n, total}), do: "Limited #{n}/#{total}"
+  defp active_filter_label({:factions, n, total}), do: "Faction #{n}/#{total}"
   defp active_filter_label({:min_sold_per_day, v}), do: "Min sold/day #{format_number(v)}"
   defp active_filter_label({:min_price_copper, v}), do: "Min sell #{format_copper(v)}"
   defp active_filter_label({:max_cost_copper, v}), do: "Max buy #{format_copper(v)}"
@@ -433,6 +454,7 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
 
   defp known_acquire_methods, do: RecipeMarketFilter.known_acquire_methods()
   defp known_stock_statuses, do: RecipeMarketFilter.known_stock_statuses()
+  defp known_factions, do: RecipeMarketFilter.known_factions()
 
   defp method_checkbox_label("gold"), do: "Gold"
   defp method_checkbox_label("currency"), do: "Currency"
@@ -450,6 +472,25 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
       :limited -> {:known, "Limited"}
       :unlimited -> {:muted, "Unlimited"}
       :unknown -> {:muted, "—"}
+    end
+  end
+
+  defp faction_label("alliance"), do: "Alliance"
+  defp faction_label("horde"), do: "Horde"
+  defp faction_label("unknown"), do: "Unknown"
+
+  # Every faction this item is known accessible by, as a comma-joined
+  # label — "Alliance, Horde" for an item sold both ways, "Unknown"
+  # (muted, same treatment as any other "we don't know" cell on this
+  # page) when `RecipeMarketItem.factions/1` found no recorded faction
+  # on any of its locations.
+  defp faction_cell(market_item) do
+    case RecipeMarketItem.factions(market_item) do
+      [:unknown] ->
+        {:muted, "Unknown"}
+
+      factions ->
+        {:known, factions |> Enum.map(&(&1 |> to_string() |> faction_label())) |> Enum.join(", ")}
     end
   end
 

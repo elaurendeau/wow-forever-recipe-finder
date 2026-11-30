@@ -110,6 +110,37 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLiveTest do
     assert html =~ "Recipe: Uncaptured Item"
   end
 
+  test "faction filter", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    html =
+      view
+      |> form("#filter-form", %{filter: %{factions: ["horde"]}})
+      |> render_change()
+
+    assert html =~ "Pattern: Later Robe"
+    # Unlike Zone's "unknown bypasses" rule, Faction's "unknown" is its
+    # own explicit, selectable bucket (same convention as Method's
+    # "pending" and Limited's "unknown") — an item with no recorded
+    # faction at all does NOT automatically pass a Horde-only filter.
+    refute html =~ "Recipe: Uncaptured Item"
+
+    html =
+      view
+      |> form("#filter-form", %{filter: %{factions: ["horde", "unknown"]}})
+      |> render_change()
+
+    assert html =~ "Pattern: Later Robe"
+    assert html =~ "Recipe: Uncaptured Item"
+  end
+
+  test "Faction column shows every faction a recipe is known accessible by", %{conn: conn} do
+    {:ok, _view, html} = live(conn, ~p"/recipe-market")
+
+    assert html =~ "Horde"
+    assert html =~ "Unknown"
+  end
+
   test "stock status filter", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/recipe-market")
 
