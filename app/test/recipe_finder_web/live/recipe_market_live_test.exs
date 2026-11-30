@@ -191,6 +191,35 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLiveTest do
     refute html =~ "Pattern: Later Robe"
   end
 
+  test "restores a filter from the visitor's own browser storage on mount", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    stored =
+      Jason.encode!(%{
+        "search" => "Later Robe",
+        "acquire_methods" => ["gold"],
+        "sort_by" => "price",
+        "sort_dir" => "desc"
+      })
+
+    html = render_hook(view, "restore_filter", %{"filter" => stored})
+
+    assert html =~ ~s(value="Later Robe")
+    assert html =~ "Pattern: Later Robe"
+    refute html =~ "Recipe: Uncaptured Item"
+  end
+
+  test "an invalid/corrupted stored filter is ignored rather than crashing the page", %{
+    conn: conn
+  } do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    html = render_hook(view, "restore_filter", %{"filter" => "not valid json"})
+
+    assert html =~ "Pattern: Later Robe"
+    assert html =~ "Recipe: Uncaptured Item"
+  end
+
   test "the method filter's checkboxes survive an unrelated filter change while the dropdown is closed",
        %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/recipe-market")

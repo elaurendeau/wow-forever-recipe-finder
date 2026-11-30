@@ -79,6 +79,36 @@ const Hooks = {
     }
   },
 
+  // Persists a page's own filter/sort criteria to localStorage, keyed
+  // by this element's own `data-storage-key` so several pages can
+  // reuse this one hook without colliding (each page's filter shape
+  // is its own — see e.g. RecipeMarketFilter.to_storable/1 — this
+  // hook only ever moves an opaque JSON string, never inspects it).
+  // Same "ask the server to validate it" shape as TsmSnapshot's own
+  // restore: the stored JSON is handed to the LiveView, which decides
+  // whether it's still usable, never trusted here.
+  FilterPersistence: {
+    mounted() {
+      const key = this.el.dataset.storageKey
+      let stored
+      try {
+        stored = localStorage.getItem(key)
+      } catch (_e) {
+        stored = null
+      }
+      if (stored) this.pushEvent("restore_filter", {filter: stored})
+
+      this.handleEvent("store_filter", ({filter}) => {
+        try {
+          localStorage.setItem(key, filter)
+        } catch (_e) {
+          // Storage full or unavailable — the filter still applies
+          // for this page view, it just won't be remembered.
+        }
+      })
+    }
+  },
+
   // Renders the "Snapshot from …" timestamp in the *visitor's own*
   // local timezone instead of the server-rendered UTC string — the
   // server genuinely has no way to know a visitor's timezone, so this

@@ -115,4 +115,59 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilterTest do
     asc = RecipeMarketFilter.apply(results, %{sort_by: :profit, sort_dir: :asc})
     assert Enum.map(asc, & &1.market_item.display_name) == ["Losing", "Profitable", "Unknown"]
   end
+
+  describe "to_storable/1 and from_storable/1" do
+    test "round-trips every field" do
+      criteria = %{
+        search: "Robe",
+        acquire_methods: MapSet.new(["gold", "quest"]),
+        min_sold_per_day: 2.5,
+        min_price_copper: 100,
+        max_cost_copper: 5000,
+        sort_by: :cost,
+        sort_dir: :asc
+      }
+
+      round_tripped =
+        criteria
+        |> RecipeMarketFilter.to_storable()
+        |> RecipeMarketFilter.from_storable()
+
+      assert round_tripped == criteria
+    end
+
+    test "from_storable/1 falls back to default_criteria/0 for a non-map (corrupted storage)" do
+      assert RecipeMarketFilter.from_storable("garbage") == RecipeMarketFilter.default_criteria()
+      assert RecipeMarketFilter.from_storable(nil) == RecipeMarketFilter.default_criteria()
+    end
+
+    test "from_storable/1 drops an unrecognized acquire-method value rather than keeping it" do
+      stored = %{"acquire_methods" => ["gold", "not_a_real_method"]}
+
+      assert RecipeMarketFilter.from_storable(stored).acquire_methods == MapSet.new(["gold"])
+    end
+
+    test "from_storable/1 falls back to every method when acquire_methods itself is missing/invalid" do
+      assert RecipeMarketFilter.from_storable(%{}).acquire_methods ==
+               MapSet.new(RecipeMarketFilter.known_acquire_methods())
+
+      assert RecipeMarketFilter.from_storable(%{"acquire_methods" => "not_a_list"}).acquire_methods ==
+               MapSet.new(RecipeMarketFilter.known_acquire_methods())
+    end
+
+    test "from_storable/1 falls back to the default sort rather than raising on an invalid value" do
+      stored = %{"sort_by" => "not_a_real_field", "sort_dir" => "sideways"}
+
+      result = RecipeMarketFilter.from_storable(stored)
+
+      assert result.sort_by == RecipeMarketFilter.default_criteria().sort_by
+      assert result.sort_dir == RecipeMarketFilter.default_criteria().sort_dir
+    end
+
+    test "from_storable/1 drops a non-numeric threshold rather than raising" do
+      stored = %{"min_price_copper" => "not_a_number"}
+
+      assert RecipeMarketFilter.from_storable(stored).min_price_copper == nil
+    end
+  end
 end

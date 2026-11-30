@@ -152,7 +152,7 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
         max_cost_copper: parse_int(Map.get(params, "max_cost_copper"))
       })
 
-    {:noreply, assign(socket, filter: filter)}
+    {:noreply, persist_filter(socket, filter)}
   end
 
   def handle_event("sort_by", %{"field" => field}, socket) do
@@ -161,7 +161,26 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
 
     new_dir = if current.sort_by == field and current.sort_dir == :desc, do: :asc, else: :desc
 
-    {:noreply, assign(socket, filter: %{current | sort_by: field, sort_dir: new_dir})}
+    {:noreply, persist_filter(socket, %{current | sort_by: field, sort_dir: new_dir})}
+  end
+
+  # Restores a visitor's filter/sort choices from their own browser
+  # storage (see assets/js/app.js's `FilterPersistence` hook) — the
+  # visitor asked for this directly, after rebuilding the Method
+  # filter from scratch more than once and not wanting it to keep
+  # resetting. Never trusts the stored JSON blindly —
+  # `RecipeMarketFilter.from_storable/1` validates every field itself,
+  # falling back to `default_criteria/0` for anything it doesn't
+  # recognize (e.g. storage from a future version of this page with
+  # fields this one doesn't know about).
+  def handle_event("restore_filter", %{"filter" => json}, socket) do
+    filter =
+      case Jason.decode(json) do
+        {:ok, stored} -> RecipeMarketFilter.from_storable(stored)
+        {:error, _reason} -> socket.assigns.filter
+      end
+
+    {:noreply, assign(socket, filter: filter)}
   end
 
   # Opens the per-item "where to get it" popup — the visitor's own
@@ -231,12 +250,12 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
 
   def handle_event("select_all_methods", _params, socket) do
     filter = %{socket.assigns.filter | acquire_methods: MapSet.new(known_acquire_methods())}
-    {:noreply, assign(socket, filter: filter)}
+    {:noreply, persist_filter(socket, filter)}
   end
 
   def handle_event("clear_all_methods", _params, socket) do
     filter = %{socket.assigns.filter | acquire_methods: MapSet.new()}
-    {:noreply, assign(socket, filter: filter)}
+    {:noreply, persist_filter(socket, filter)}
   end
 
   defp load_export(socket, export_text, captured_at, saved_realm) do
@@ -269,6 +288,17 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
     snapshot = socket.assigns.price_snapshot || @empty_snapshot
 
     assign(socket, results: RecipeMarket.compute_results(snapshot, socket.assigns.price_basis))
+  end
+
+  # Assigns the new filter and pushes it to the visitor's own browser
+  # storage in the same step, so every filter-mutating handler stays
+  # persisted without having to remember to do both — see
+  # `handle_event("restore_filter", ...)` above and
+  # `RecipeMarketFilter.to_storable/1`.
+  defp persist_filter(socket, filter) do
+    socket
+    |> assign(filter: filter)
+    |> push_event("store_filter", %{filter: Jason.encode!(RecipeMarketFilter.to_storable(filter))})
   end
 
   defp parse_float(nil), do: nil

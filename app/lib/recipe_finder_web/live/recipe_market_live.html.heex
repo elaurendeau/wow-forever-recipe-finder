@@ -109,7 +109,12 @@
           do: pin.id
     ) %>
   <% checked_pins = Enum.filter(pins, &(&1.id in checked_pin_ids)) %>
-  <form id="filter-form" phx-change="filter_changed">
+  <form
+    id="filter-form"
+    phx-change="filter_changed"
+    phx-hook="FilterPersistence"
+    data-storage-key="rf_recipe_market_filter"
+  >
     <div class="rf-filterbar">
       <input
         type="text"

@@ -51,6 +51,73 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   @spec known_acquire_methods() :: [String.t()]
   def known_acquire_methods, do: @known_acquire_methods
 
+  @doc """
+  A plain, JSON-safe map for persisting criteria to the visitor's own
+  browser storage (see `assets/js/app.js`'s `FilterPersistence` hook)
+  — the reverse of `from_storable/1`. `acquire_methods` becomes a
+  plain list (a `MapSet` isn't JSON-safe); every other field is
+  already a plain value.
+  """
+  @spec to_storable(criteria()) :: map()
+  def to_storable(criteria) do
+    criteria = Map.merge(@default_criteria, criteria)
+
+    %{
+      "search" => criteria.search,
+      "acquire_methods" => MapSet.to_list(criteria.acquire_methods),
+      "min_sold_per_day" => criteria.min_sold_per_day,
+      "min_price_copper" => criteria.min_price_copper,
+      "max_cost_copper" => criteria.max_cost_copper,
+      "sort_by" => to_string(criteria.sort_by),
+      "sort_dir" => to_string(criteria.sort_dir)
+    }
+  end
+
+  @doc """
+  The reverse of `to_storable/1` — reads data the visitor's own
+  browser handed back, never trusted blindly: an unrecognized
+  acquire-method value is dropped rather than kept, an invalid
+  `sort_by`/`sort_dir` falls back to the default rather than raising,
+  and a non-map argument (corrupted/tampered storage) returns
+  `default_criteria/0` outright.
+  """
+  @spec from_storable(term()) :: criteria()
+  def from_storable(stored) when is_map(stored) do
+    %{
+      search: stored["search"] |> to_string(),
+      acquire_methods: acquire_methods_from_storable(stored["acquire_methods"]),
+      min_sold_per_day: numeric_or_nil(stored["min_sold_per_day"]),
+      min_price_copper: numeric_or_nil(stored["min_price_copper"]),
+      max_cost_copper: numeric_or_nil(stored["max_cost_copper"]),
+      sort_by: sort_by_or_default(stored["sort_by"]),
+      sort_dir: sort_dir_or_default(stored["sort_dir"])
+    }
+  end
+
+  def from_storable(_invalid), do: @default_criteria
+
+  defp acquire_methods_from_storable(methods) when is_list(methods) do
+    methods
+    |> Enum.filter(&(&1 in @known_acquire_methods))
+    |> MapSet.new()
+  end
+
+  defp acquire_methods_from_storable(_invalid), do: MapSet.new(@known_acquire_methods)
+
+  defp numeric_or_nil(value) when is_number(value), do: value
+  defp numeric_or_nil(_invalid), do: nil
+
+  defp sort_by_or_default("price"), do: :price
+  defp sort_by_or_default("sold_per_day"), do: :sold_per_day
+  defp sort_by_or_default("confidence"), do: :confidence
+  defp sort_by_or_default("cost"), do: :cost
+  defp sort_by_or_default("profit"), do: :profit
+  defp sort_by_or_default(_invalid), do: @default_criteria.sort_by
+
+  defp sort_dir_or_default("asc"), do: :asc
+  defp sort_dir_or_default("desc"), do: :desc
+  defp sort_dir_or_default(_invalid), do: @default_criteria.sort_dir
+
   @spec apply([RecipeMarketResult.t()], criteria()) :: [RecipeMarketResult.t()]
   def apply(results, criteria) do
     criteria = Map.merge(@default_criteria, criteria)
