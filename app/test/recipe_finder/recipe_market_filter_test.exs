@@ -183,6 +183,61 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilterTest do
     assert Enum.map(filtered, & &1.market_item.display_name) == ["Limited item"]
   end
 
+  describe "active_filters/2" do
+    test "empty when every dimension is at its default/everything-selected state" do
+      criteria = RecipeMarketFilter.default_criteria()
+
+      assert RecipeMarketFilter.active_filters(criteria, [14, 12]) == []
+    end
+
+    test "zones at its full concrete set (post-initialization) also counts as not narrowed" do
+      criteria = Map.put(RecipeMarketFilter.default_criteria(), :zones, MapSet.new([14, 12]))
+
+      assert RecipeMarketFilter.active_filters(criteria, [14, 12]) == []
+    end
+
+    test "reports a non-empty search" do
+      criteria = Map.put(RecipeMarketFilter.default_criteria(), :search, "heavy")
+
+      assert RecipeMarketFilter.active_filters(criteria, []) == [{:search, "heavy"}]
+    end
+
+    test "reports a narrowed acquire_methods selection, counted against every known method" do
+      criteria =
+        Map.put(RecipeMarketFilter.default_criteria(), :acquire_methods, MapSet.new(["gold"]))
+
+      assert RecipeMarketFilter.active_filters(criteria, []) == [{:acquire_methods, 1, 6}]
+    end
+
+    test "reports a narrowed zones selection, counted against the current catalog's own zones" do
+      criteria = Map.put(RecipeMarketFilter.default_criteria(), :zones, MapSet.new([14]))
+
+      assert RecipeMarketFilter.active_filters(criteria, [14, 12, 17]) == [{:zones, 1, 3}]
+    end
+
+    test "reports a narrowed stock_statuses selection" do
+      criteria =
+        Map.put(RecipeMarketFilter.default_criteria(), :stock_statuses, MapSet.new(["limited"]))
+
+      assert RecipeMarketFilter.active_filters(criteria, []) == [{:stock_statuses, 1, 3}]
+    end
+
+    test "reports every active threshold" do
+      criteria =
+        Map.merge(RecipeMarketFilter.default_criteria(), %{
+          min_sold_per_day: 5.0,
+          min_price_copper: 100,
+          max_cost_copper: 5000
+        })
+
+      assert RecipeMarketFilter.active_filters(criteria, []) == [
+               {:min_sold_per_day, 5.0},
+               {:min_price_copper, 100},
+               {:max_cost_copper, 5000}
+             ]
+    end
+  end
+
   describe "to_storable/1 and from_storable/1" do
     test "round-trips every field" do
       criteria = %{

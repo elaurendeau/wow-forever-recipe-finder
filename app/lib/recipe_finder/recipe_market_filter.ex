@@ -65,6 +65,75 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   @spec known_stock_statuses() :: [String.t()]
   def known_stock_statuses, do: @known_stock_statuses
 
+  @type active_filter ::
+          {:search, String.t()}
+          | {:acquire_methods, pos_integer(), pos_integer()}
+          | {:zones, pos_integer(), pos_integer()}
+          | {:stock_statuses, pos_integer(), pos_integer()}
+          | {:min_sold_per_day, float()}
+          | {:min_price_copper, non_neg_integer()}
+          | {:max_cost_copper, non_neg_integer()}
+
+  @doc """
+  Every dimension `criteria` currently narrows below "everything" —
+  the data a visitor-facing "you're viewing a filtered subset" banner
+  needs, since a narrowed filter is easy to not notice (restored
+  silently from the visitor's own browser storage, with only the
+  small per-column "(1/6)" counts in the table header as a clue) —
+  see docs/PRD.md § 7.14 for the bug report this came from.
+  `known_zone_ids` is the current catalog's own zone id list (not a
+  compile-time constant, unlike Method/Limited — see this module's own
+  moduledoc on `zones`); needed to tell "every zone selected" apart
+  from "some subset happens to be the same size."
+
+  Returns `[]` when nothing is narrowed (every dimension at its
+  default/"everything selected" state) — the banner simply doesn't
+  render then. Each entry carries raw data only, not a label; labeling
+  (a human string per entry) is the LiveView's own job, same as every
+  other display-formatting concern on this page.
+  """
+  @spec active_filters(criteria(), [integer()]) :: [active_filter()]
+  def active_filters(criteria, known_zone_ids) do
+    criteria = Map.merge(@default_criteria, criteria)
+    known_zone_count = length(known_zone_ids)
+
+    [
+      search_active_filter(criteria.search),
+      selection_active_filter(:acquire_methods, criteria.acquire_methods, @known_acquire_methods),
+      zones_active_filter(criteria.zones, known_zone_count),
+      selection_active_filter(:stock_statuses, criteria.stock_statuses, @known_stock_statuses),
+      threshold_active_filter(:min_sold_per_day, criteria.min_sold_per_day),
+      threshold_active_filter(:min_price_copper, criteria.min_price_copper),
+      threshold_active_filter(:max_cost_copper, criteria.max_cost_copper)
+    ]
+    |> Enum.reject(&is_nil/1)
+  end
+
+  defp search_active_filter(""), do: nil
+  defp search_active_filter(search), do: {:search, search}
+
+  defp selection_active_filter(key, selected, known) do
+    if MapSet.size(selected) == length(known) do
+      nil
+    else
+      {key, MapSet.size(selected), length(known)}
+    end
+  end
+
+  # `zones` is only ever `nil` (no restriction) or a concrete set once
+  # `ensure_zones_initialized/1` has run — treated the same as "every
+  # zone selected" either way, since both mean no restriction.
+  defp zones_active_filter(nil, _known_zone_count), do: nil
+
+  defp zones_active_filter(zones, known_zone_count) do
+    if MapSet.size(zones) == known_zone_count,
+      do: nil,
+      else: {:zones, MapSet.size(zones), known_zone_count}
+  end
+
+  defp threshold_active_filter(_key, nil), do: nil
+  defp threshold_active_filter(key, value), do: {key, value}
+
   @doc """
   A plain, JSON-safe map for persisting criteria to the visitor's own
   browser storage (see `assets/js/app.js`'s `FilterPersistence` hook)

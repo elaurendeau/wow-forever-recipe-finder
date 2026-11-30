@@ -458,6 +458,43 @@ a {
   font-size: 13px;
   font-weight: 600;
 }
+.rf-active-filters-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin: 12px 0;
+  font-weight: 600;
+}
+.rf-active-filters-label {
+  font-size: 13px;
+}
+.rf-active-filter-chip {
+  background: var(--accent-fg);
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.rf-clear-filters-btn {
+  margin-left: auto;
+  background: var(--accent-fg);
+  color: var(--accent);
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rf-clear-filters-btn:hover {
+  filter: brightness(1.15);
+}
 .rf-path-hint {
   display: flex;
   align-items: center;

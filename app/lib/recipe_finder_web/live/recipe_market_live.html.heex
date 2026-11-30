@@ -127,6 +127,19 @@
       </span>
     </div>
 
+    <% active = active_filters(@filter, @results, @world_map) %>
+    <%= if active != [] do %>
+      <div class="rf-active-filters-banner">
+        <span class="rf-active-filters-label">Showing a filtered subset:</span>
+        <span :for={entry <- active} class="rf-active-filter-chip">
+          {active_filter_label(entry)}
+        </span>
+        <button type="button" phx-click="clear_all_filters" class="rf-clear-filters-btn">
+          Clear all filters
+        </button>
+      </div>
+    <% end %>
+
     <div class="rf-stats" style="margin: 12px 0;">
       <span><strong>{length(visible)}</strong> shown</span>
       <span><strong>{length(filtered)}</strong> matching</span>

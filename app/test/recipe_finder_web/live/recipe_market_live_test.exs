@@ -122,6 +122,44 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLiveTest do
     assert html =~ "Recipe: Uncaptured Item"
   end
 
+  test "no active-filters banner on a fresh page load (every filter at its default)", %{
+    conn: conn
+  } do
+    {:ok, _view, html} = live(conn, ~p"/recipe-market")
+
+    refute html =~ "Showing a filtered subset"
+  end
+
+  test "narrowing Method shows the active-filters banner, naming the narrowed dimension", %{
+    conn: conn
+  } do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    html =
+      view
+      |> form("#filter-form", %{filter: %{acquire_methods: ["gold"]}})
+      |> render_change()
+
+    assert html =~ "Showing a filtered subset"
+    assert html =~ "Method 1/"
+  end
+
+  test "\"Clear all filters\" resets every dimension and hides the banner again", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    html =
+      view
+      |> form("#filter-form", %{filter: %{search: "heavy", acquire_methods: ["gold"]}})
+      |> render_change()
+
+    assert html =~ "Showing a filtered subset"
+
+    html = view |> element("button", "Clear all filters") |> render_click()
+
+    refute html =~ "Showing a filtered subset"
+    assert html =~ "Recipe: Uncaptured Item"
+  end
+
   test "AH columns populate after an upload, under the chosen price basis", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/recipe-market")
     html = upload_tsm_export(view)

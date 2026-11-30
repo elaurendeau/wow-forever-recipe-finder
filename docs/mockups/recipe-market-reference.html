@@ -81,6 +81,21 @@
   }
   .filterbar label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
 
+  .active-filters-banner {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+    background: var(--accent); color: var(--accent-fg); border-radius: 8px;
+    padding: 10px 14px; margin: 12px 0; font-weight: 600;
+  }
+  .active-filters-banner .label { font-size: 13px; }
+  .active-filters-banner .chip {
+    background: var(--accent-fg); color: var(--accent); border-radius: 999px;
+    padding: 3px 10px; font-size: 12px; font-weight: 700;
+  }
+  .active-filters-banner .clear-btn {
+    margin-left: auto; background: var(--accent-fg); color: var(--accent); border: none;
+    border-radius: 6px; padding: 6px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  }
+
   .stats { display: flex; gap: 16px; font-size: 12.5px; color: var(--muted); }
   .stats strong { color: var(--fg); }
 
@@ -231,6 +246,20 @@
     <div class="filterbar">
       <input type="text" placeholder="Search recipe name..." id="searchInput">
       <span class="muted-cell">Filter by Method using the ▾ on that column's header.</span>
+    </div>
+
+    <!-- Shown whenever any filter dimension (search, Method, Zone,
+         Limited, or a threshold) is narrowed below "everything
+         selected" — including a value silently restored from the
+         visitor's own browser storage, which is otherwise easy to
+         miss (the only other clue is the small "(1/6)" text in a
+         column header). Hidden entirely when every dimension is at
+         its default. -->
+    <div class="active-filters-banner">
+      <span class="label">Showing a filtered subset:</span>
+      <span class="chip">Method 1/6</span>
+      <span class="chip">Limited 1/3</span>
+      <button type="button" class="clear-btn">Clear all filters</button>
     </div>
 
     <div class="stats" style="margin: 12px 0;">

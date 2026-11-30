@@ -295,6 +295,21 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
     {:noreply, persist_filter(socket, filter)}
   end
 
+  # The "Clear all filters" button on the active-filters banner — the
+  # visitor asked for the banner itself after being confused by a
+  # silently-narrowed filter (restored from their own browser storage)
+  # making the table look broken/empty with no visible explanation.
+  # Resets every dimension at once, same default-criteria shape as a
+  # brand-new visitor would start from.
+  def handle_event("clear_all_filters", _params, socket) do
+    socket =
+      socket
+      |> assign(filter: RecipeMarketFilter.default_criteria())
+      |> ensure_zones_initialized()
+
+    {:noreply, persist_filter(socket, socket.assigns.filter)}
+  end
+
   defp load_export(socket, export_text, captured_at, saved_realm) do
     case ProfitComputation.parse_export(export_text) do
       {:ok, snapshot} ->
@@ -366,6 +381,23 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
 
   defp known_zones(results, world_map),
     do: RecipeMarketMapPlacement.known_zones(results, world_map)
+
+  # The active-filters banner's own data — see
+  # `RecipeMarketFilter.active_filters/2`'s own doc for why this is a
+  # context call plus a display-formatting step, not business logic
+  # inlined here.
+  defp active_filters(filter, results, world_map) do
+    known_zone_ids = known_zones(results, world_map) |> Enum.map(fn {id, _label} -> id end)
+    RecipeMarketFilter.active_filters(filter, known_zone_ids)
+  end
+
+  defp active_filter_label({:search, term}), do: ~s(Search "#{term}")
+  defp active_filter_label({:acquire_methods, n, total}), do: "Method #{n}/#{total}"
+  defp active_filter_label({:zones, n, total}), do: "Zone #{n}/#{total}"
+  defp active_filter_label({:stock_statuses, n, total}), do: "Limited #{n}/#{total}"
+  defp active_filter_label({:min_sold_per_day, v}), do: "Min sold/day #{format_number(v)}"
+  defp active_filter_label({:min_price_copper, v}), do: "Min sell #{format_copper(v)}"
+  defp active_filter_label({:max_cost_copper, v}), do: "Max buy #{format_copper(v)}"
 
   defp parse_float(nil), do: nil
   defp parse_float(""), do: nil
