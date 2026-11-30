@@ -151,10 +151,16 @@
               >
                 Confidence{sort_indicator(@filter, :confidence)}
               </th>
+              <th class="num">Cost</th>
+              <th
+                class="num"
+                title="TSM's own Market Value — a 14-day weighted average favoring the most recent ~3 days. A steadier reference to sanity-check Price against before treating it as a real trend."
+              >
+                Avg Sell
+              </th>
               <th class={th_class(@filter, :price)} phx-click="sort_by" phx-value-field="price">
                 Price{sort_indicator(@filter, :price)}
               </th>
-              <th class="num">Cost</th>
               <th class={th_class(@filter, :profit)} phx-click="sort_by" phx-value-field="profit">
                 Profit{sort_indicator(@filter, :profit)}
               </th>
@@ -199,6 +205,8 @@
                   value={@filter.min_confidence_pct}
                 />
               </td>
+              <td></td>
+              <td></td>
               <td>
                 <input
                   type="text"
@@ -207,7 +215,6 @@
                   value={@filter.max_price_copper}
                 />
               </td>
-              <td></td>
               <td>
                 <input
                   type="text"
@@ -248,7 +255,6 @@
                 </td>
                 <td class="num">{format_number(r.sold_per_day)}</td>
                 <td class="num rf-muted">{format_pct(r.sale_confidence_pct)}</td>
-                <td class="num">{format_copper(r.price_copper)}</td>
                 <td class="num rf-muted">
                   <%= if r.reagent_breakdown == [] do %>
                     {format_copper(r.mat_cost_copper)}
@@ -282,6 +288,8 @@
                     </span>
                   <% end %>
                 </td>
+                <td class="num rf-muted">{format_copper(r.market_value_copper)}</td>
+                <td class="num">{format_copper(r.price_copper)}</td>
                 <td class={[
                   "num",
                   r.net_profit_per_unit_copper && r.net_profit_per_unit_copper > 0 &&

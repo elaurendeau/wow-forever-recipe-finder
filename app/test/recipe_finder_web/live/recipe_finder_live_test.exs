@@ -85,4 +85,36 @@ defmodule WowForeverRecipeFinderWeb.RecipeFinderLiveTest do
     refute html =~ ~r/rf-side-chip on[^>]*>\s*Region Sale Avg/
     assert html =~ "4s 0c"
   end
+
+  test "Avg Sell column shows TSM's own Market Value, unaffected by the Price/Cost basis toggle",
+       %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+    html = upload_tsm_export(view)
+
+    # Test Robe's (9001) AUCTIONDB_REGION_STAT row: regionMarketValue
+    # "AU" = 350 copper = 3s 50c.
+    assert html =~ "3s 50c"
+
+    html = view |> element("button.rf-side-chip", "Region Sale Avg") |> render_click()
+
+    # Same figure after switching Price/Cost basis — Avg Sell is a
+    # fixed reference point, not another basis choice.
+    assert html =~ "3s 50c"
+  end
+
+  test "Cost comes before Avg Sell, which comes before Price, in the table header", %{
+    conn: conn
+  } do
+    {:ok, _view, html} = live(conn, ~p"/")
+
+    headers =
+      ~r{<th[^>]*>\s*([A-Za-z][A-Za-z /]*)} |> Regex.scan(html) |> Enum.map(&Enum.at(&1, 1))
+
+    cost_idx = Enum.find_index(headers, &(&1 == "Cost"))
+    avg_sell_idx = Enum.find_index(headers, &String.starts_with?(&1, "Avg Sell"))
+    price_idx = Enum.find_index(headers, &(&1 == "Price"))
+
+    assert cost_idx < avg_sell_idx
+    assert avg_sell_idx < price_idx
+  end
 end

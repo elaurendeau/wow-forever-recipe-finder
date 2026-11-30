@@ -82,7 +82,7 @@ defmodule WowForeverRecipeFinder.ProfitComputation do
   def compute_result(%Pattern{} = pattern, %PriceSnapshot{} = snapshot, price_basis) do
     reasons = []
 
-    {price, sold_per_day, confidence, reasons} =
+    {price, sold_per_day, confidence, market_value, reasons} =
       case PriceSnapshot.fetch_price(snapshot, pattern.crafted_item.wowhead_id) do
         {:ok, item_price} ->
           case price_for_basis(item_price, price_basis) do
@@ -91,16 +91,20 @@ defmodule WowForeverRecipeFinder.ProfitComputation do
             # all, never a fabricated zero (e.g. :recent on a
             # commodity item TSM's AUCTIONDB_NON_COMMODITY_DATA
             # simply doesn't cover — see this module's own doc).
+            # `market_value_copper` is unaffected either way — it's
+            # read straight off `item_price`, never through
+            # `price_for_basis/2`.
             nil ->
               {nil, item_price.sold_per_day, item_price.sale_confidence_pct,
-               [:no_sale_data | reasons]}
+               item_price.market_value_copper, [:no_sale_data | reasons]}
 
             price ->
-              {price, item_price.sold_per_day, item_price.sale_confidence_pct, reasons}
+              {price, item_price.sold_per_day, item_price.sale_confidence_pct,
+               item_price.market_value_copper, reasons}
           end
 
         :error ->
-          {nil, nil, nil, [:no_sale_data | reasons]}
+          {nil, nil, nil, nil, [:no_sale_data | reasons]}
       end
 
     {mat_cost, reasons} =
@@ -125,6 +129,7 @@ defmodule WowForeverRecipeFinder.ProfitComputation do
       net_profit_per_unit_copper: net_profit_per_unit,
       profit_pct: profit_pct,
       missing_data_reasons: Enum.reverse(reasons),
+      market_value_copper: market_value,
       reagent_breakdown: reagent_breakdown
     }
   end

@@ -27,6 +27,7 @@ defmodule WowForeverRecipeFinder.ProfitResult do
     :net_profit_per_unit_copper,
     :profit_pct,
     :missing_data_reasons,
+    :market_value_copper,
     reagent_breakdown: []
   ]
 
@@ -50,6 +51,15 @@ defmodule WowForeverRecipeFinder.ProfitResult do
           net_profit_per_unit_copper: integer() | nil,
           profit_pct: float() | nil,
           missing_data_reasons: [missing_data_reason()],
+          # TSM's own "Market Value" (a 14-day weighted average,
+          # favoring the most recent ~3 days) — always this figure
+          # regardless of which `price_basis` was chosen for
+          # `price_copper`, since it's a fixed reference point for
+          # sanity-checking a possibly-sporadic sell price, not another
+          # basis choice. `nil` whenever this item isn't covered by the
+          # export's `AUCTIONDB_REGION_STAT` table — see `ItemPrice`'s
+          # own doc.
+          market_value_copper: non_neg_integer() | nil,
           reagent_breakdown: [reagent_line()]
         }
 

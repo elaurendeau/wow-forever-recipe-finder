@@ -71,6 +71,37 @@ defmodule WowForeverRecipeFinder.ProfitComputationTest do
            ]
   end
 
+  test "market_value_copper is always TSM's own Market Value, regardless of the chosen price_basis" do
+    shirt = item(2, "White Linen Shirt")
+    pat = pattern(shirt, [])
+
+    snap = %PriceSnapshot{
+      prices_by_item_id: %{
+        2 => %WowForeverRecipeFinder.ItemPrice{
+          wowhead_id: 2,
+          price_copper: 200,
+          sold_per_day: 10.0,
+          sale_confidence_pct: 80.0,
+          recent_value_copper: 250,
+          market_value_copper: 220
+        }
+      }
+    }
+
+    assert ProfitComputation.compute_result(pat, snap, :region_avg).market_value_copper == 220
+    assert ProfitComputation.compute_result(pat, snap, :recent).market_value_copper == 220
+  end
+
+  test "market_value_copper is nil when the crafted item has no sale data at all" do
+    shirt = item(2, "White Linen Shirt")
+    pat = pattern(shirt, [])
+    snap = snapshot([])
+
+    result = ProfitComputation.compute_result(pat, snap, :recent)
+
+    assert result.market_value_copper == nil
+  end
+
   describe "price_basis: :recent uses Recent Value for both the sale price and every reagent's cost" do
     test "price, reagent cost, and profit all come from recent_value_copper, independently of price_copper" do
       cloth = item(1, "Bolt of Linen Cloth")

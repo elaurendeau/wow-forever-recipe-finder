@@ -217,8 +217,9 @@
             <th>Source</th>
             <th class="num sorted">Sold/day &darr;</th>
             <th class="num">Confidence</th>
-            <th class="num" title="Follows the price &amp; cost basis toggle above">Price</th>
             <th class="num">Cost</th>
+            <th class="num" title="TSM's own Market Value — a 14-day weighted average favoring the most recent ~3 days. A steadier reference to sanity-check Price against before treating it as a real trend.">Avg Sell</th>
+            <th class="num" title="Follows the price &amp; cost basis toggle above">Price</th>
             <th class="num">Profit</th>
             <th class="num">%</th>
           </tr>
@@ -233,8 +234,9 @@
             <td></td>
             <td class="num"><input type="text" placeholder="min"></td>
             <td class="num"><input type="text" placeholder="min %"></td>
-            <td class="num"><input type="text" placeholder="max"></td>
             <td class="num"></td>
+            <td class="num"></td>
+            <td class="num"><input type="text" placeholder="max"></td>
             <td class="num"><input type="text" placeholder="min"></td>
             <td class="num"><input type="text" placeholder="min %"></td>
           </tr>
@@ -251,20 +253,20 @@
 
 <script>
   const TAILORING_ROWS = [
-    { name: "Green Silk Pack", tier: "Journeyman", skill: 140, source: "Drop", spd: "117.900", conf: "84%", price: "0.70g", cost: "0.40g", profit: "(0.23g profit)", pct: "58%",
+    { name: "Green Silk Pack", tier: "Journeyman", skill: 140, source: "Drop", spd: "117.900", conf: "84%", price: "0.70g", avgSell: "0.66g", cost: "0.40g", profit: "(0.23g profit)", pct: "58%",
       reagents: [{ name: "Bolt of Mageweave", qty: 2, total: "0.30g" }, { name: "Green Dye", qty: 1, total: "0.10g" }] },
-    { name: "Bolt of Mageweave", tier: "Journeyman", skill: 140, source: "Trainer", spd: "202.000", conf: "74%", price: "0.30g", cost: "0.18g", profit: "(0.11g profit)", pct: "61%" },
-    { name: "Bolt of Woolen Cloth", tier: "Apprentice", skill: 55, source: "Trainer", spd: "521.500", conf: "81%", price: "0.03g", cost: "0.01g", profit: "(0.02g profit)", pct: "200%" },
-    { name: "Black Silk Pack", tier: "Journeyman", skill: 150, source: "Drop", spd: "90.600", conf: "64%", price: "0.69g", cost: "0.45g", profit: "(0.21g profit)", pct: "47%" },
-    { name: "Red Woolen Bag", tier: "Journeyman", skill: 90, source: "Drop", spd: "130.200", conf: "77%", price: "0.22g", cost: "0.12g", profit: "(0.09g profit)", pct: "75%" },
-    { name: "Robes of Arcana", tier: "Journeyman", skill: 125, source: "Drop", spd: "21.800", conf: "57%", price: "0.70g", cost: "0.55g", profit: "(0.12g profit)", pct: "22%" },
+    { name: "Bolt of Mageweave", tier: "Journeyman", skill: 140, source: "Trainer", spd: "202.000", conf: "74%", price: "0.30g", avgSell: "0.31g", cost: "0.18g", profit: "(0.11g profit)", pct: "61%" },
+    { name: "Bolt of Woolen Cloth", tier: "Apprentice", skill: 55, source: "Trainer", spd: "521.500", conf: "81%", price: "0.03g", avgSell: "0.03g", cost: "0.01g", profit: "(0.02g profit)", pct: "200%" },
+    { name: "Black Silk Pack", tier: "Journeyman", skill: 150, source: "Drop", spd: "90.600", conf: "64%", price: "0.69g", avgSell: "0.72g", cost: "0.45g", profit: "(0.21g profit)", pct: "47%" },
+    { name: "Red Woolen Bag", tier: "Journeyman", skill: 90, source: "Drop", spd: "130.200", conf: "77%", price: "0.22g", avgSell: "0.20g", cost: "0.12g", profit: "(0.09g profit)", pct: "75%" },
+    { name: "Robes of Arcana", tier: "Journeyman", skill: 125, source: "Drop", spd: "21.800", conf: "57%", price: "0.70g", avgSell: "0.61g", cost: "0.55g", profit: "(0.12g profit)", pct: "22%" },
   ];
   const ENCHANTING_ROWS = [
-    { name: "Greater Magic Wand", tier: "Apprentice", skill: 70, source: "Trainer", spd: "552.000", conf: "66%", price: "0.29g", cost: "0.15g", profit: "(0.13g profit)", pct: "87%" },
-    { name: "Lesser Mystic Wand", tier: "Expert", skill: 155, source: "Trainer", spd: "14.800", conf: "52%", price: "0.50g", cost: "0.30g", profit: "(0.18g profit)", pct: "58%" },
-    { name: "Lesser Magic Wand", tier: "Apprentice", skill: 10, source: "Trainer", spd: "568.200", conf: "53%", price: "0.19g", cost: "0.08g", profit: "(0.10g profit)", pct: "125%" },
-    { name: "Minor Wizard Oil", tier: "Apprentice", skill: 45, source: "Vendor", spd: "117.200", conf: "57%", price: "0.29g", cost: "0.20g", profit: "(0.08g profit)", pct: "40%" },
-    { name: "Twisted Nether Wand", tier: "Expert", skill: 185, source: "Trainer", spd: "2.300", conf: "41%", price: "1.38g", cost: "—", profit: "n/a", pct: "—" },
+    { name: "Greater Magic Wand", tier: "Apprentice", skill: 70, source: "Trainer", spd: "552.000", conf: "66%", price: "0.29g", avgSell: "0.28g", cost: "0.15g", profit: "(0.13g profit)", pct: "87%" },
+    { name: "Lesser Mystic Wand", tier: "Expert", skill: 155, source: "Trainer", spd: "14.800", conf: "52%", price: "0.50g", avgSell: "0.53g", cost: "0.30g", profit: "(0.18g profit)", pct: "58%" },
+    { name: "Lesser Magic Wand", tier: "Apprentice", skill: 10, source: "Trainer", spd: "568.200", conf: "53%", price: "0.19g", avgSell: "0.18g", cost: "0.08g", profit: "(0.10g profit)", pct: "125%" },
+    { name: "Minor Wizard Oil", tier: "Apprentice", skill: 45, source: "Vendor", spd: "117.200", conf: "57%", price: "0.29g", avgSell: "0.27g", cost: "0.20g", profit: "(0.08g profit)", pct: "40%" },
+    { name: "Twisted Nether Wand", tier: "Expert", skill: 185, source: "Trainer", spd: "2.300", conf: "41%", price: "1.38g", avgSell: "—", cost: "—", profit: "n/a", pct: "—" },
   ];
   const PROFESSIONS = [
     { key: "tailoring", label: "Tailoring", rows: TAILORING_ROWS, stats: { shown: 6, full: 182, gap: 280 } },
@@ -333,7 +335,6 @@
         <td><span class="source-pill">${row.source}</span></td>
         <td class="num">${row.spd}</td>
         <td class="num muted-cell">${row.conf}</td>
-        <td class="num">${row.price}</td>
         <td class="num muted-cell">${row.reagents ? `
           <span class="tooltip-trigger">${row.cost}
             <div class="tooltip">
@@ -342,6 +343,8 @@
             </div>
           </span>
         ` : row.cost}</td>
+        <td class="num muted-cell">${row.avgSell}</td>
+        <td class="num">${row.price}</td>
         <td class="num profit-pos">${row.profit}</td>
         <td class="num profit-pos">${row.pct}</td>
       </tr>
