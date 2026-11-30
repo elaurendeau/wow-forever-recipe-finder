@@ -79,6 +79,31 @@ const Hooks = {
     }
   },
 
+  // Renders the "Snapshot from …" timestamp in the *visitor's own*
+  // local timezone instead of the server-rendered UTC string — the
+  // server genuinely has no way to know a visitor's timezone, so this
+  // can only happen client-side. The element's own text (set by
+  // Elixir, see CoreComponents.snapshot_freshness/1) is left as the
+  // UTC fallback if Intl/Date parsing fails for any reason.
+  LocalDatetime: {
+    mounted() { this.update() },
+    updated() { this.update() },
+    update() {
+      const iso = this.el.dataset.iso
+      if (!iso) return
+      try {
+        const parts = new Intl.DateTimeFormat(undefined, {
+          year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "short"
+        }).formatToParts(new Date(iso))
+        const get = (type) => parts.find((p) => p.type === type)?.value || ""
+        this.el.textContent = `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")} ${get("timeZoneName")}`
+      } catch (_e) {
+        // Leave the server-rendered UTC text in place.
+      }
+    }
+  },
+
   CopyButton: {
     mounted() {
       this.el.addEventListener("click", () => {

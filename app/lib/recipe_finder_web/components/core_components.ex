@@ -597,6 +597,45 @@ defmodule WowForeverRecipeFinderWeb.CoreComponents do
     """
   end
 
+  @doc """
+  The "Snapshot from … — saved in this browser / forget" freshness
+  line every page's topbar shows for its uploaded TSM snapshot —
+  identical across 5 LiveViews (`RecipeFinderLive`, `WritsLive`,
+  `MerchantFavorLive`, `ProfessionLevelingLive`, `RecipeMarketLive`),
+  extracted here once a third consumer showed up, per `WritsLive`'s
+  own stated threshold for when duplication like this is worth it.
+
+  Renders the UTC timestamp first — correct before JS hydrates, and
+  still correct if it never does — then a `phx-hook="LocalDatetime"`
+  span swaps it for the *visitor's own* local time + zone name (see
+  `assets/js/app.js`). The server has no way to know a visitor's
+  timezone, so this can only happen client-side, not in this
+  function.
+
+  Expects the calling LiveView to handle a `"clear_snapshot"` event —
+  every one of the 5 pages above already does, identically.
+  """
+  attr :captured_at, :any, required: true
+
+  def snapshot_freshness(assigns) do
+    ~H"""
+    <%= if @captured_at do %>
+      Snapshot from
+      <span
+        id="snapshot-freshness"
+        phx-hook="LocalDatetime"
+        data-iso={DateTime.to_iso8601(@captured_at)}
+      >
+        {Calendar.strftime(@captured_at, "%Y-%m-%d %H:%M UTC")}
+      </span>
+      — saved in this browser
+      <button type="button" class="rf-forget-link" phx-click="clear_snapshot">forget</button>
+    <% else %>
+      No data uploaded yet
+    <% end %>
+    """
+  end
+
   ## JS Commands
 
   def show(js \\ %JS{}, selector) do

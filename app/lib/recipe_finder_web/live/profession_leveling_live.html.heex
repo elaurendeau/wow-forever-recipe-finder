@@ -7,12 +7,7 @@
     <a class="rf-nav-link" href={~p"/recipe-market"}>Recipe Market →</a>
   </div>
   <div class="rf-freshness">
-    <%= if @captured_at do %>
-      Snapshot from {Calendar.strftime(@captured_at, "%Y-%m-%d %H:%M UTC")} — saved in this browser
-      <button type="button" class="rf-forget-link" phx-click="clear_snapshot">forget</button>
-    <% else %>
-      No data uploaded yet
-    <% end %>
+    <.snapshot_freshness captured_at={@captured_at} />
   </div>
   <%= if @price_snapshot && length(@price_snapshot.available_realms) > 0 do %>
     <form id="realm-form" phx-change="select_realm">
