@@ -99,6 +99,18 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   `default_criteria/0` outright. `zones` isn't validated against a
   known list (there isn't one) — a stale zone id from a since-changed
   catalog just never matches anything, which is harmless.
+
+  A stored `acquire_methods`/`zones`/`stock_statuses` that comes back
+  with every box unchecked (an empty list) is treated the same as
+  missing/invalid — restored as "every option selected" (or, for
+  zones, `nil`/no restriction) rather than literally zero. Clicking
+  every checkbox off is a normal in-session Excel-style step (briefly
+  showing 0 rows while rebuilding a selection), but it must never be
+  the thing that gets permanently persisted: without this, a reload
+  after accidentally clearing a dropdown would come back to "0 shown"
+  forever, with no visible reason why, since all three dropdowns
+  default to "ALL" and there's no legitimate reason to *want* a
+  from-scratch page load to start at "show nothing."
   """
   @spec from_storable(term()) :: criteria()
   def from_storable(stored) when is_map(stored) do
@@ -118,25 +130,22 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   def from_storable(_invalid), do: @default_criteria
 
   defp acquire_methods_from_storable(methods) when is_list(methods) do
-    methods
-    |> Enum.filter(&(&1 in @known_acquire_methods))
-    |> MapSet.new()
+    filtered = methods |> Enum.filter(&(&1 in @known_acquire_methods)) |> MapSet.new()
+    if MapSet.size(filtered) == 0, do: MapSet.new(@known_acquire_methods), else: filtered
   end
 
   defp acquire_methods_from_storable(_invalid), do: MapSet.new(@known_acquire_methods)
 
   defp zones_from_storable(zones) when is_list(zones) do
-    zones
-    |> Enum.filter(&is_integer/1)
-    |> MapSet.new()
+    filtered = zones |> Enum.filter(&is_integer/1) |> MapSet.new()
+    if MapSet.size(filtered) == 0, do: nil, else: filtered
   end
 
   defp zones_from_storable(_invalid), do: nil
 
   defp stock_statuses_from_storable(statuses) when is_list(statuses) do
-    statuses
-    |> Enum.filter(&(&1 in @known_stock_statuses))
-    |> MapSet.new()
+    filtered = statuses |> Enum.filter(&(&1 in @known_stock_statuses)) |> MapSet.new()
+    if MapSet.size(filtered) == 0, do: MapSet.new(@known_stock_statuses), else: filtered
   end
 
   defp stock_statuses_from_storable(_invalid), do: MapSet.new(@known_stock_statuses)

@@ -249,5 +249,25 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilterTest do
 
       assert RecipeMarketFilter.from_storable(stored).min_price_copper == nil
     end
+
+    test "from_storable/1 restores an all-unchecked zones list as nil (no restriction), not empty" do
+      stored = %{"zones" => []}
+
+      assert RecipeMarketFilter.from_storable(stored).zones == nil
+    end
+
+    test "from_storable/1 restores an all-unchecked stock_statuses list as every status, not empty" do
+      stored = %{"stock_statuses" => []}
+
+      assert RecipeMarketFilter.from_storable(stored).stock_statuses ==
+               MapSet.new(RecipeMarketFilter.known_stock_statuses())
+    end
+
+    test "from_storable/1 restores an all-unchecked acquire_methods list as every method, not empty" do
+      stored = %{"acquire_methods" => []}
+
+      assert RecipeMarketFilter.from_storable(stored).acquire_methods ==
+               MapSet.new(RecipeMarketFilter.known_acquire_methods())
+    end
   end
 end
