@@ -54,7 +54,12 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
         # session-only (not persisted like the uploaded snapshot).
         selected_item_ids: [],
         map_open?: false,
-        selected_pin_id: nil
+        selected_pin_id: nil,
+        # The Method column's own Excel-style filter dropdown — see
+        # RecipeMarketFilter's moduledoc for why Method is the only
+        # acquisition filter now (Source used to be a second, ANDed
+        # one, which was confusing in practice).
+        method_filter_open?: false
       )
       |> recompute_results()
       |> allow_upload(:tsm_export, accept: ~w(.lua), max_entries: 1, max_file_size: 20_000_000)
@@ -141,7 +146,6 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
       socket.assigns.filter
       |> Map.merge(%{
         search: Map.get(params, "search", socket.assigns.filter.search),
-        sources: MapSet.new(Map.get(params, "sources", [])),
         acquire_methods: MapSet.new(Map.get(params, "acquire_methods", [])),
         min_sold_per_day: parse_float(Map.get(params, "min_sold_per_day")),
         min_price_copper: parse_int(Map.get(params, "min_price_copper")),
@@ -218,6 +222,23 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
     {:noreply, assign(socket, selected_pin_id: nil)}
   end
 
+  # The Method column header's own click-to-filter dropdown — see
+  # RecipeMarketFilter's moduledoc for why this replaced the old
+  # separate Source checkbox row instead of living alongside it.
+  def handle_event("toggle_method_filter", _params, socket) do
+    {:noreply, assign(socket, method_filter_open?: not socket.assigns.method_filter_open?)}
+  end
+
+  def handle_event("select_all_methods", _params, socket) do
+    filter = %{socket.assigns.filter | acquire_methods: MapSet.new(known_acquire_methods())}
+    {:noreply, assign(socket, filter: filter)}
+  end
+
+  def handle_event("clear_all_methods", _params, socket) do
+    filter = %{socket.assigns.filter | acquire_methods: MapSet.new()}
+    {:noreply, assign(socket, filter: filter)}
+  end
+
   defp load_export(socket, export_text, captured_at, saved_realm) do
     case ProfitComputation.parse_export(export_text) do
       {:ok, snapshot} ->
@@ -282,9 +303,13 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
 
   defp format_parse_error(_other), do: "Couldn't read this file as a TSM export."
 
-  defp known_sources, do: RecipeMarketFilter.known_sources()
-  defp source_label(source), do: String.capitalize(source)
   defp known_acquire_methods, do: RecipeMarketFilter.known_acquire_methods()
+
+  defp method_checkbox_label("gold"), do: "Gold"
+  defp method_checkbox_label("currency"), do: "Currency"
+  defp method_checkbox_label("item"), do: "Item"
+  defp method_checkbox_label("free"), do: "Free"
+  defp method_checkbox_label("pending"), do: "Pending"
 
   # LiveView's connected-mount diff for the unfiltered 1,502-row table
   # takes several seconds for the client to apply (confirmed via
@@ -325,6 +350,25 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLive do
       :item -> "Item"
       :free -> "Free"
       :pending -> "Pending"
+    end
+  end
+
+  defp acquire_method_tooltip(market_item) do
+    case RecipeMarketItem.acquire_method(market_item) do
+      :gold ->
+        "Buy it for gold at a vendor."
+
+      :currency ->
+        "Buy it with a non-gold currency (e.g. Merchant's Favor) at a vendor."
+
+      :item ->
+        "Buy it by bartering another item at a vendor."
+
+      :free ->
+        "No gold cost — a loot drop or quest reward."
+
+      :pending ->
+        "Not yet known how to acquire this — #{capture_status_label(market_item.capture_status)}."
     end
   end
 

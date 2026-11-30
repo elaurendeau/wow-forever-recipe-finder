@@ -27,22 +27,6 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilterTest do
     assert Enum.map(filtered, & &1.market_item.display_name) == ["Recipe: Red Woolen Bag"]
   end
 
-  test "source filter" do
-    results = [result("A", :vendor), result("B", :drop), result("C", :quest)]
-
-    filtered = RecipeMarketFilter.apply(results, %{sources: MapSet.new(["drop"])})
-
-    assert Enum.map(filtered, & &1.market_item.display_name) == ["B"]
-  end
-
-  test "source filter always shows an item with no recorded source category" do
-    results = [result("A", :vendor), result("Uncategorized", nil)]
-
-    filtered = RecipeMarketFilter.apply(results, %{sources: MapSet.new(["drop"])})
-
-    assert Enum.map(filtered, & &1.market_item.display_name) == ["Uncategorized"]
-  end
-
   test "threshold filters: a row missing the underlying value is excluded once a threshold is set" do
     results = [
       result("Has data", :vendor, price: 500),

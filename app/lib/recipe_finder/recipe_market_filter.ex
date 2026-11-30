@@ -4,16 +4,28 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   docs/CODE_STYLE.md § Clean Architecture's Humble Object rule, this
   logic lives here, not inlined in a LiveView `handle_event/3`. See
   docs/PRD.md § 7.14.
+
+  **No separate `source` (vendor/drop/quest) filter, on purpose.**
+  An earlier round had one alongside the `acquire_methods` filter
+  below, ANDed together — reported back as "nothing shows or hides
+  except Pending," because unchecking a Source box silently excluded
+  every item of that source regardless of which Method boxes were
+  checked (a gold-priced item is also always `source: :vendor`, so
+  unchecking Vendor hid it no matter what). The two filters looked
+  independent but weren't, in practice, since almost every item's
+  source and acquire method are tightly correlated. Method (what you'd
+  actually do to get it — pay gold, pay currency, farm it free, or
+  it's not captured yet) is the more actionable of the two for this
+  page's purpose, so it's now the only acquisition filter; Source
+  stays a plain display column.
   """
 
   alias WowForeverRecipeFinder.{RecipeMarketItem, RecipeMarketResult}
 
-  @known_sources ~w(vendor drop quest)
   @known_acquire_methods ~w(gold currency item free pending)
 
   @type criteria :: %{
           optional(:search) => String.t(),
-          optional(:sources) => MapSet.t(String.t()),
           optional(:acquire_methods) => MapSet.t(String.t()),
           optional(:min_sold_per_day) => float() | nil,
           optional(:min_price_copper) => non_neg_integer() | nil,
@@ -24,7 +36,6 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
 
   @default_criteria %{
     search: "",
-    sources: MapSet.new(@known_sources),
     acquire_methods: MapSet.new(@known_acquire_methods),
     min_sold_per_day: nil,
     min_price_copper: nil,
@@ -36,11 +47,7 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
   @spec default_criteria() :: criteria()
   def default_criteria, do: @default_criteria
 
-  @doc "Every source category a recipe market item can have, for rendering the filter checkboxes."
-  @spec known_sources() :: [String.t()]
-  def known_sources, do: @known_sources
-
-  @doc "Every acquisition-method category a recipe market item can have, for rendering the filter checkboxes."
+  @doc "Every acquisition-method category a recipe market item can have, for rendering the filter dropdown."
   @spec known_acquire_methods() :: [String.t()]
   def known_acquire_methods, do: @known_acquire_methods
 
@@ -55,7 +62,6 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
 
   defp matches?(%RecipeMarketResult{} = result, criteria) do
     search_match?(result, criteria.search) and
-      source_match?(result, criteria.sources) and
       acquire_method_match?(result, criteria.acquire_methods) and
       threshold_match?(result.sold_per_day, criteria.min_sold_per_day) and
       threshold_match?(result.price_copper, criteria.min_price_copper) and
@@ -69,14 +75,6 @@ defmodule WowForeverRecipeFinder.RecipeMarketFilter do
 
   defp search_match?(%RecipeMarketResult{market_item: item}, search),
     do: String.contains?(String.downcase(item.display_name), String.downcase(search))
-
-  # An item with no recorded source category at all isn't one of the
-  # checkbox options, so it always passes — same rule as
-  # `ResultsFilter.source_match?/2` for an uncategorized pattern.
-  defp source_match?(%RecipeMarketResult{market_item: %{source: nil}}, _sources), do: true
-
-  defp source_match?(%RecipeMarketResult{market_item: %{source: source}}, sources),
-    do: MapSet.member?(sources, to_string(source))
 
   defp acquire_method_match?(%RecipeMarketResult{market_item: item}, acquire_methods),
     do: MapSet.member?(acquire_methods, to_string(RecipeMarketItem.acquire_method(item)))

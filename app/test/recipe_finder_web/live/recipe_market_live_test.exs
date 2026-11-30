@@ -191,6 +191,33 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLiveTest do
     refute html =~ "Pattern: Later Robe"
   end
 
+  test "the method filter's checkboxes survive an unrelated filter change while the dropdown is closed",
+       %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    # Narrow to just "pending" (dropdown open), same as the dedicated
+    # method-filter test above.
+    view |> form("#filter-form", %{filter: %{acquire_methods: ["pending"]}}) |> render_change()
+
+    # Close the dropdown — a real user closes it before doing anything
+    # else — then change something unrelated (search). This used to
+    # silently reset acquire_methods back to every method, because the
+    # checkboxes were removed from the DOM (and so from the submitted
+    # form) whenever the dropdown was closed.
+    view |> element(".rf-th-dropdown-close") |> render_click()
+
+    html =
+      view
+      |> form("#filter-form", %{filter: %{search: "Uncaptured"}})
+      |> render_change()
+
+    assert html =~ "Recipe: Uncaptured Item"
+    # "Pattern: Later Robe" doesn't match the search anyway, but the
+    # real assertion is that the method filter is STILL just "pending"
+    # — shown by the counter next to the column header.
+    assert html =~ "(1/5)"
+  end
+
   test "cost filter is a ceiling — a gold-priced item over it is excluded", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/recipe-market")
 

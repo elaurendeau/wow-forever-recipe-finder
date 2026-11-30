@@ -117,26 +117,9 @@
         placeholder="Search recipe name..."
         value={@filter.search}
       />
-      <%= for source <- known_sources() do %>
-        <label>
-          <input
-            type="checkbox"
-            name="filter[sources][]"
-            value={source}
-            checked={MapSet.member?(@filter.sources, source)}
-          /> {source_label(source)}
-        </label>
-      <% end %>
-      <%= for method <- known_acquire_methods() do %>
-        <label>
-          <input
-            type="checkbox"
-            name="filter[acquire_methods][]"
-            value={method}
-            checked={MapSet.member?(@filter.acquire_methods, method)}
-          /> {String.capitalize(method)}
-        </label>
-      <% end %>
+      <span class="rf-muted" style="font-size: 12.5px;">
+        Filter by Method using the ▾ on that column's header.
+      </span>
     </div>
 
     <div class="rf-stats" style="margin: 12px 0;">
@@ -158,7 +141,39 @@
             <th>Recipe</th>
             <th>Teaches</th>
             <th>Source</th>
-            <th>Method</th>
+            <th class="rf-th-filterable">
+              <span phx-click="toggle_method_filter">
+                Method
+                <span class="rf-th-filter-count">
+                  ({MapSet.size(@filter.acquire_methods)}/{length(known_acquire_methods())})
+                </span>
+                <span class="rf-th-caret">▾</span>
+              </span>
+              <div class={["rf-th-dropdown", !@method_filter_open? && "rf-hidden"]}>
+                <div class="rf-th-dropdown-actions">
+                  <button type="button" phx-click="select_all_methods">All</button>
+                  <button type="button" phx-click="clear_all_methods">None</button>
+                  <button
+                    type="button"
+                    class="rf-th-dropdown-close"
+                    phx-click="toggle_method_filter"
+                    aria-label="Close"
+                  >
+                    &times;
+                  </button>
+                </div>
+                <%= for method <- known_acquire_methods() do %>
+                  <label class="rf-th-dropdown-option">
+                    <input
+                      type="checkbox"
+                      name="filter[acquire_methods][]"
+                      value={method}
+                      checked={MapSet.member?(@filter.acquire_methods, method)}
+                    /> {method_checkbox_label(method)}
+                  </label>
+                <% end %>
+              </div>
+            </th>
             <th class={th_class(@filter, :cost)} phx-click="sort_by" phx-value-field="cost">
               Cost{sort_indicator(@filter, :cost)}
             </th>
@@ -258,7 +273,9 @@
                 <% end %>
               </td>
               <td>
-                <span class="rf-source-pill">{acquire_method_label(r.market_item)}</span>
+                <span class="rf-source-pill" title={acquire_method_tooltip(r.market_item)}>
+                  {acquire_method_label(r.market_item)}
+                </span>
               </td>
               <td class={kind == :pending && "rf-muted"}>
                 <%= if kind == :pending do %>

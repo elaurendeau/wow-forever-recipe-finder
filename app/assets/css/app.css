@@ -253,6 +253,77 @@ a {
 .rf-table th.sorted {
   color: var(--accent);
 }
+.rf-th-filterable {
+  position: relative;
+}
+.rf-th-filter-count {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+}
+.rf-th-caret {
+  font-size: 9px;
+}
+.rf-th-dropdown.rf-hidden {
+  /* The checkboxes stay in the DOM even while visually hidden — a
+     LiveView `<%= if %>` around them would remove them from the
+     submitted form on ANY unrelated change (typing a search term,
+     sorting, …), silently resetting the method filter to empty.
+     CSS-only hiding keeps the form's real state intact regardless
+     of whether the popup is open. */
+  display: none;
+}
+.rf-th-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  margin-top: 2px;
+  min-width: 160px;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  padding: 8px 10px 10px;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 13px;
+  cursor: default;
+  white-space: normal;
+}
+.rf-th-dropdown-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.rf-th-dropdown-actions button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  font-size: 12px;
+  font-family: var(--font-body);
+  cursor: pointer;
+  text-decoration: underline;
+}
+.rf-th-dropdown-close {
+  margin-left: auto;
+  color: var(--muted) !important;
+  text-decoration: none !important;
+  font-size: 16px !important;
+  line-height: 1;
+}
+.rf-th-dropdown-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  font-weight: 400;
+  color: var(--fg);
+  cursor: pointer;
+}
 .rf-table-filter-row td {
   padding: 0 14px 8px;
   background: var(--surface-2);

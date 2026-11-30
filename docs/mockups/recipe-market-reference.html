@@ -92,6 +92,24 @@
     cursor: pointer;
   }
   th.num { text-align: right; }
+  .th-filterable { position: relative; }
+  .th-filter-count { font-family: var(--font-mono); font-size: 9.5px; }
+  .th-dropdown {
+    position: absolute; top: 100%; left: 0; z-index: 20; margin-top: 2px; min-width: 160px;
+    background: var(--surface); border: 1px solid var(--accent); border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.4); padding: 8px 10px 10px; text-transform: none;
+    letter-spacing: normal; font-size: 13px; cursor: default; white-space: normal;
+  }
+  .th-dropdown-actions {
+    display: flex; align-items: center; gap: 8px; padding-bottom: 6px; margin-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .th-dropdown-actions a { color: var(--accent); font-size: 12px; text-decoration: underline; }
+  .th-dropdown-close {
+    margin-left: auto; background: none; border: none; color: var(--muted); font-size: 16px;
+    line-height: 1; cursor: pointer; padding: 0;
+  }
+  .th-dropdown-option { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-weight: 400; color: var(--fg); cursor: pointer; }
   .filter-row td { padding: 4px 14px 8px; background: var(--surface-2); border-bottom: 1px solid var(--border); }
   .filter-row input {
     width: 70px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
@@ -212,14 +230,7 @@
   <form id="filterForm">
     <div class="filterbar">
       <input type="text" placeholder="Search recipe name..." id="searchInput">
-      <label><input type="checkbox" checked> vendor</label>
-      <label><input type="checkbox" checked> drop</label>
-      <label><input type="checkbox" checked> quest</label>
-      <label><input type="checkbox" checked> Gold</label>
-      <label><input type="checkbox" checked> Currency</label>
-      <label><input type="checkbox" checked> Item</label>
-      <label><input type="checkbox" checked> Free</label>
-      <label><input type="checkbox" checked> Pending</label>
+      <span class="muted-cell">Filter by Method using the ▾ on that column's header.</span>
     </div>
 
     <div class="stats" style="margin: 12px 0;">
@@ -237,7 +248,21 @@
             <th>Recipe</th>
             <th>Teaches</th>
             <th>Source</th>
-            <th>Method</th>
+            <th class="th-filterable" id="methodHeader">
+              <span id="methodToggle">Method <span class="th-filter-count" id="methodCount">(5/5)</span> ▾</span>
+              <div class="th-dropdown" id="methodDropdown" hidden>
+                <div class="th-dropdown-actions">
+                  <a href="#" id="methodAll">All</a>
+                  <a href="#" id="methodNone">None</a>
+                  <button type="button" class="th-dropdown-close" id="methodClose">&times;</button>
+                </div>
+                <label class="th-dropdown-option"><input type="checkbox" checked data-method="gold"> Gold</label>
+                <label class="th-dropdown-option"><input type="checkbox" checked data-method="currency"> Currency</label>
+                <label class="th-dropdown-option"><input type="checkbox" checked data-method="item"> Item</label>
+                <label class="th-dropdown-option"><input type="checkbox" checked data-method="free"> Free</label>
+                <label class="th-dropdown-option"><input type="checkbox" checked data-method="pending"> Pending</label>
+              </div>
+            </th>
             <th class="num">Cost</th>
             <th class="num">Sold/day ▼</th>
             <th class="num">Confidence</th>
@@ -453,6 +478,32 @@
     if (!chip || !chip.closest("#basisToggle")) return;
     document.querySelectorAll("#basisToggle .side-chip").forEach((c) => c.classList.remove("on"));
     chip.classList.add("on");
+  });
+
+  function updateMethodCount() {
+    const boxes = document.querySelectorAll("#methodDropdown input[type=checkbox]");
+    const checked = [...boxes].filter((b) => b.checked).length;
+    document.getElementById("methodCount").textContent = `(${checked}/${boxes.length})`;
+  }
+  document.getElementById("methodToggle").addEventListener("click", () => {
+    document.getElementById("methodDropdown").hidden = !document.getElementById("methodDropdown").hidden;
+  });
+  document.getElementById("methodDropdown").addEventListener("click", (e) => e.stopPropagation());
+  document.getElementById("methodClose").addEventListener("click", () => {
+    document.getElementById("methodDropdown").hidden = true;
+  });
+  document.getElementById("methodAll").addEventListener("click", (e) => {
+    e.preventDefault();
+    document.querySelectorAll("#methodDropdown input[type=checkbox]").forEach((b) => (b.checked = true));
+    updateMethodCount();
+  });
+  document.getElementById("methodNone").addEventListener("click", (e) => {
+    e.preventDefault();
+    document.querySelectorAll("#methodDropdown input[type=checkbox]").forEach((b) => (b.checked = false));
+    updateMethodCount();
+  });
+  document.querySelectorAll("#methodDropdown input[type=checkbox]").forEach((b) => {
+    b.addEventListener("change", updateMethodCount);
   });
 
   render();
