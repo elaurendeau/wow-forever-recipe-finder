@@ -63,6 +63,18 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLiveTest do
     assert html =~ "No seller found"
   end
 
+  test "the Upload button pulses before any upload, shows an Uploading label, and stops pulsing after",
+       %{conn: conn} do
+    {:ok, view, html} = live(conn, ~p"/recipe-market")
+
+    assert html =~ "rf-upload-pulse"
+    assert html =~ ~s(phx-disable-with="Uploading…")
+
+    html = upload_tsm_export(view)
+
+    refute html =~ "rf-upload-pulse"
+  end
+
   test "Buy/Sell column headers, a Zone column, and a Limited column", %{conn: conn} do
     {:ok, _view, html} = live(conn, ~p"/recipe-market")
 

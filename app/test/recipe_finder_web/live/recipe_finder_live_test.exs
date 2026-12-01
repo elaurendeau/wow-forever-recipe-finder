@@ -44,6 +44,18 @@ defmodule WowForeverRecipeFinderWeb.RecipeFinderLiveTest do
     view |> form("form[phx-submit=process_upload]", %{}) |> render_submit()
   end
 
+  test "the shared upload_form component is wired in (pulse pre-upload, gone after)", %{
+    conn: conn
+  } do
+    {:ok, view, html} = live(conn, ~p"/")
+
+    assert html =~ "rf-upload-pulse"
+
+    html = upload_tsm_export(view)
+
+    refute html =~ "rf-upload-pulse"
+  end
+
   test "defaults to DB Recent, and the Price/Cost columns come from Recent Value", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
     html = upload_tsm_export(view)

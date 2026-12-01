@@ -636,6 +636,56 @@ defmodule WowForeverRecipeFinderWeb.CoreComponents do
     """
   end
 
+  @doc """
+  The realm-selector (shown only once an upload covers more than one
+  realm) plus the Upload file-picker/button pair every page's topbar
+  shows — identical across the same 5 LiveViews as `snapshot_freshness/1`
+  above, extracted for the same reason.
+
+  The Upload button pulses (`.rf-upload-pulse`) whenever `captured_at`
+  is `nil` — a visitor reported it wasn't obvious a page needed a TSM
+  export uploaded at all before most of its columns/figures render
+  blank. It shows "Uploading…" while a real upload is being parsed
+  server-side, via `phx-disable-with` — Phoenix's own built-in
+  submit-loading state, no custom JS needed for that part.
+
+  Expects the calling LiveView to handle `"select_realm"`,
+  `"validate_upload"` and `"process_upload"` events, and to have
+  called `allow_upload(:tsm_export, ...)` in `mount/3` — every one of
+  the 5 pages above already does, identically.
+  """
+  attr :price_snapshot, :any, required: true
+  attr :captured_at, :any, required: true
+  attr :uploads, :any, required: true
+
+  def upload_form(assigns) do
+    ~H"""
+    <%= if @price_snapshot && length(@price_snapshot.available_realms) > 0 do %>
+      <form id="realm-form" phx-change="select_realm">
+        <select
+          name="realm"
+          class="rf-realm-select"
+          title="Recent Value prices come from this realm's own AH scans — TSM keeps history for every realm you've scanned, not just the one you play now, so pick the right one."
+        >
+          <option
+            :for={r <- @price_snapshot.available_realms}
+            value={r}
+            selected={r == @price_snapshot.realm}
+          >
+            {r}
+          </option>
+        </select>
+      </form>
+    <% end %>
+    <form id="upload-form" phx-change="validate_upload" phx-submit="process_upload">
+      <div class={["rf-upload-pill", !@captured_at && "rf-upload-pulse"]}>
+        <.live_file_input upload={@uploads.tsm_export} />
+        <button type="submit" phx-disable-with="Uploading…">Upload</button>
+      </div>
+    </form>
+    """
+  end
+
   ## JS Commands
 
   def show(js \\ %JS{}, selector) do

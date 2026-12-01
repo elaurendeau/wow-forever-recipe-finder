@@ -103,6 +103,23 @@ a {
   padding: 7px 12px;
   background: var(--surface-2);
 }
+.rf-upload-pulse {
+  border-color: var(--accent);
+  animation: rf-upload-pulse 1.8s ease-in-out infinite;
+}
+/* rgba values are --accent's own RGB (#cf9a35) spelled out — a CSS
+   custom property can't be split into r/g/b components for rgba()
+   without extra tooling, so this would need updating by hand if
+   --accent ever changes. */
+@keyframes rf-upload-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(207, 154, 53, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(207, 154, 53, 0);
+  }
+}
 .rf-realm-select {
   border: 1px solid var(--border);
   border-radius: 8px;
