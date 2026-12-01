@@ -423,6 +423,24 @@ defmodule WowForeverRecipeFinderWeb.RecipeMarketLiveTest do
     refute html =~ "Recipe: Uncaptured Item"
   end
 
+  test "\"Copy as TSM Group\" lists every currently-matching recipe item's own id", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/recipe-market")
+
+    html = render(view)
+
+    assert html =~ "group:Recipe Market Flip,i:9304,i:9999"
+
+    html =
+      view
+      |> form("#filter-form", %{filter: %{search: "Later Robe"}})
+      |> render_change()
+
+    # Narrows with the active search, same as every other figure on
+    # the page — not a separate, unfiltered export.
+    assert html =~ "group:Recipe Market Flip,i:9304\""
+    refute html =~ "i:9999"
+  end
+
   test "an unfiltered result set over the row cap is capped, with a hint to narrow it", %{
     conn: conn
   } do

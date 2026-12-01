@@ -154,4 +154,22 @@ defmodule WowForeverRecipeFinder.RecipeMarketTest do
       assert result.profit_copper == nil
     end
   end
+
+  describe "tsm_group_import_string/2" do
+    defp result_for(wowhead_id) do
+      %WowForeverRecipeFinder.RecipeMarketResult{market_item: market_item(wowhead_id: wowhead_id)}
+    end
+
+    test "lists every result's own recipe item id, deduplicated, under the given group name" do
+      results = [result_for(1), result_for(2), result_for(1)]
+
+      assert RecipeMarket.tsm_group_import_string(results, "My Flips") ==
+               "group:My Flips,i:1,i:2"
+    end
+
+    test "defaults to \"Recipe Market Flip\" when no group name is given" do
+      assert RecipeMarket.tsm_group_import_string([result_for(1)]) ==
+               "group:Recipe Market Flip,i:1"
+    end
+  end
 end

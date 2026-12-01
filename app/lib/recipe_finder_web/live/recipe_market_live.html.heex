@@ -149,6 +149,14 @@
           Showing the first {page_size()} — narrow with search/filters above to see the rest.
         </span>
       <% end %>
+      <span
+        id="recipe-market-tsm-group-copy"
+        phx-hook="CopyButton"
+        data-copy={RecipeMarket.tsm_group_import_string(filtered)}
+        title="Copies a TSM group-import string for every currently-matching recipe item — paste it into TSM's own Groups tab, then drag the new group into your existing Sell group yourself (TSM's import always creates a brand-new group)."
+      >
+        <button type="button" class="rf-copy-btn">Copy as TSM Group</button>
+      </span>
     </div>
 
     <div class="rf-table-wrap">

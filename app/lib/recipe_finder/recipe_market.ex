@@ -23,7 +23,8 @@ defmodule WowForeverRecipeFinder.RecipeMarket do
     PriceSnapshot,
     ProfitComputation,
     RecipeMarketItem,
-    RecipeMarketResult
+    RecipeMarketResult,
+    TsmGroupExport
   }
 
   # The standard WoW/Classic cut taken on a successful auction sale —
@@ -99,6 +100,23 @@ defmodule WowForeverRecipeFinder.RecipeMarket do
     |> Enum.map(&RecipeMarketItem.acquire_cost_copper/1)
     |> Enum.reject(&is_nil/1)
     |> Enum.sum()
+  end
+
+  @doc """
+  A TSM group-import string (see `TsmGroupExport`'s own doc for the
+  exact format) listing every one of `results`' own recipe items
+  (`market_item.wowhead_id` — the purchasable "Pattern: X"/"Plans: X"
+  item itself, never the crafted item it teaches), deduplicated. A
+  visitor asked for this directly, to flip a filtered set of cheap
+  recipes: buy them, then drag the freshly-imported group into their
+  own existing "Sell" operation group in TSM (TSM's own import always
+  creates a brand-new group — there's no "import into Sell" path, see
+  `TsmGroupExport`).
+  """
+  @spec tsm_group_import_string([RecipeMarketResult.t()], String.t()) :: String.t()
+  def tsm_group_import_string(results, group_name \\ "Recipe Market Flip") do
+    wowhead_ids = Enum.map(results, & &1.market_item.wowhead_id)
+    TsmGroupExport.to_import_string(group_name, wowhead_ids)
   end
 
   defp price_for_basis(%{price_copper: v}, :region_avg), do: v
