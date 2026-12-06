@@ -112,6 +112,20 @@ defmodule WowForeverRecipeFinder.ResultsFilterTest do
     assert Enum.map(desc, & &1.pattern.name) == ["High ROI", "Low ROI", "No ROI"]
   end
 
+  test "sorting by skill level, both directions" do
+    results = [
+      result("Low Skill", :trainer, skill: 1),
+      result("High Skill", :trainer, skill: 300),
+      result("Mid Skill", :trainer, skill: 150)
+    ]
+
+    desc = ResultsFilter.apply(results, %{sort_by: :skill, sort_dir: :desc})
+    assert Enum.map(desc, & &1.pattern.name) == ["High Skill", "Mid Skill", "Low Skill"]
+
+    asc = ResultsFilter.apply(results, %{sort_by: :skill, sort_dir: :asc})
+    assert Enum.map(asc, & &1.pattern.name) == ["Low Skill", "Mid Skill", "High Skill"]
+  end
+
   test "min_skill and max_skill filter by the pattern's own required skill level" do
     results = [
       result("Low skill", :trainer, skill: 1),

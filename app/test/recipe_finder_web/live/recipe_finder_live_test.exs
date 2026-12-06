@@ -44,6 +44,14 @@ defmodule WowForeverRecipeFinderWeb.RecipeFinderLiveTest do
     view |> form("form[phx-submit=process_upload]", %{}) |> render_submit()
   end
 
+  test "clicking the Skill header sorts by skill level", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+
+    html = view |> element("th", "Skill") |> render_click()
+
+    assert html =~ "Skill ▼"
+  end
+
   test "the shared upload_form component is wired in (pulse pre-upload, gone after)", %{
     conn: conn
   } do

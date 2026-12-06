@@ -113,7 +113,9 @@
           <thead>
             <tr>
               <th>Item</th>
-              <th class="num">Skill</th>
+              <th class={th_class(@filter, :skill)} phx-click="sort_by" phx-value-field="skill">
+                Skill{sort_indicator(@filter, :skill)}
+              </th>
               <th>Source</th>
               <th
                 class={th_class(@filter, :sold_per_day)}

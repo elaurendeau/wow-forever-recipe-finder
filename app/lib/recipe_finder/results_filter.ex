@@ -20,7 +20,8 @@ defmodule WowForeverRecipeFinder.ResultsFilter do
           optional(:max_price_copper) => non_neg_integer() | nil,
           optional(:min_profit_copper) => integer() | nil,
           optional(:min_profit_pct) => float() | nil,
-          optional(:sort_by) => :sold_per_day | :confidence | :price | :profit | :profit_pct,
+          optional(:sort_by) =>
+            :skill | :sold_per_day | :confidence | :price | :profit | :profit_pct,
           optional(:sort_dir) => :asc | :desc
         }
 
@@ -118,6 +119,7 @@ defmodule WowForeverRecipeFinder.ResultsFilter do
   defp signed(value, :asc), do: value * 1.0
   defp signed(value, :desc), do: value * -1.0
 
+  defp field_value(%ProfitResult{pattern: %{skill: v}}, :skill), do: v
   defp field_value(%ProfitResult{sold_per_day: v}, :sold_per_day), do: v
   defp field_value(%ProfitResult{sale_confidence_pct: v}, :confidence), do: v
   defp field_value(%ProfitResult{price_copper: v}, :price), do: v
