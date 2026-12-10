@@ -1069,7 +1069,7 @@
           "wowhead_id": 11178,
           "display_name": "Large Radiant Shard",
           "wiki_slug": "Large_Radiant_Shard",
-          "quantity": 3
+          "quantity": 2
         },
         {
           "wowhead_id": 11175,
@@ -1195,7 +1195,7 @@
           "wowhead_id": 11178,
           "display_name": "Large Radiant Shard",
           "wiki_slug": "Large_Radiant_Shard",
-          "quantity": 4
+          "quantity": 2
         },
         {
           "wowhead_id": 11175,
@@ -1309,7 +1309,7 @@
           "wowhead_id": 11177,
           "display_name": "Small Radiant Shard",
           "wiki_slug": "Small_Radiant_Shard",
-          "quantity": 4
+          "quantity": 2
         },
         {
           "wowhead_id": 11291,
@@ -1339,7 +1339,7 @@
           "wowhead_id": 249430,
           "display_name": "Magenta Dye",
           "wiki_slug": "Magenta_Dye",
-          "quantity": 4
+          "quantity": 2
         }
       ],
       "wowhead_spell_id": 1249064,
@@ -1372,7 +1372,7 @@
           "wowhead_id": 11178,
           "display_name": "Large Radiant Shard",
           "wiki_slug": "Large_Radiant_Shard",
-          "quantity": 6
+          "quantity": 4
         },
         {
           "wowhead_id": 11177,
@@ -1408,7 +1408,7 @@
           "wowhead_id": 249430,
           "display_name": "Magenta Dye",
           "wiki_slug": "Magenta_Dye",
-          "quantity": 4
+          "quantity": 2
         }
       ],
       "wowhead_spell_id": 1249061,
@@ -1447,7 +1447,7 @@
           "wowhead_id": 11177,
           "display_name": "Small Radiant Shard",
           "wiki_slug": "Small_Radiant_Shard",
-          "quantity": 1
+          "quantity": 2
         },
         {
           "wowhead_id": 11291,
@@ -2315,13 +2315,13 @@
           "wowhead_id": 249431,
           "display_name": "Viridian Dye",
           "wiki_slug": "Viridian_Dye",
-          "quantity": 8
+          "quantity": 4
         },
         {
           "wowhead_id": 249430,
           "display_name": "Magenta Dye",
           "wiki_slug": "Magenta_Dye",
-          "quantity": 4
+          "quantity": 2
         },
         {
           "wowhead_id": 249409,
@@ -2435,13 +2435,13 @@
           "wowhead_id": 249431,
           "display_name": "Viridian Dye",
           "wiki_slug": "Viridian_Dye",
-          "quantity": 8
+          "quantity": 4
         },
         {
           "wowhead_id": 249430,
           "display_name": "Magenta Dye",
           "wiki_slug": "Magenta_Dye",
-          "quantity": 4
+          "quantity": 2
         },
         {
           "wowhead_id": 249409,
@@ -2657,13 +2657,13 @@
           "wowhead_id": 249431,
           "display_name": "Viridian Dye",
           "wiki_slug": "Viridian_Dye",
-          "quantity": 8
+          "quantity": 4
         },
         {
           "wowhead_id": 249430,
           "display_name": "Magenta Dye",
           "wiki_slug": "Magenta_Dye",
-          "quantity": 4
+          "quantity": 2
         },
         {
           "wowhead_id": 249409,

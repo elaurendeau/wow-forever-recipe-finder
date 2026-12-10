@@ -4496,7 +4496,7 @@
           "wowhead_id": 4339,
           "display_name": "Bolt of Mageweave",
           "wiki_slug": "Bolt_of_Mageweave",
-          "quantity": 4
+          "quantity": 2
         }
       ],
       "wowhead_spell_id": 1308183,
@@ -8097,12 +8097,6 @@
           "quantity": 1
         },
         {
-          "wowhead_id": 12655,
-          "display_name": "Enchanted Thorium Bar",
-          "wiki_slug": "Enchanted_Thorium_Bar",
-          "quantity": 2
-        },
-        {
           "wowhead_id": 15992,
           "display_name": "Dense Blasting Powder",
           "wiki_slug": "Dense_Blasting_Powder",
@@ -8113,6 +8107,12 @@
           "display_name": "Runecloth",
           "wiki_slug": "Runecloth",
           "quantity": 2
+        },
+        {
+          "wowhead_id": 12359,
+          "display_name": "Thorium Bar",
+          "wiki_slug": "Thorium_Bar",
+          "quantity": 1
         }
       ],
       "wowhead_spell_id": 1317270,
@@ -10801,34 +10801,22 @@
       },
       "reagents": [
         {
-          "wowhead_id": 7082,
-          "display_name": "Essence of Air",
-          "wiki_slug": "Essence_of_Air",
-          "quantity": 6
-        },
-        {
           "wowhead_id": 16204,
           "display_name": "Illusion Dust",
           "wiki_slug": "Illusion_Dust",
-          "quantity": 6
-        },
-        {
-          "wowhead_id": 248820,
-          "display_name": "Torbernite",
-          "wiki_slug": "Torbernite",
           "quantity": 2
         },
         {
-          "wowhead_id": 251290,
-          "display_name": "Legionite Bar",
-          "wiki_slug": "Legionite_Bar",
+          "wowhead_id": 15992,
+          "display_name": "Dense Blasting Powder",
+          "wiki_slug": "Dense_Blasting_Powder",
           "quantity": 2
         },
         {
-          "wowhead_id": 248823,
-          "display_name": "Marefoil",
-          "wiki_slug": "Marefoil",
-          "quantity": 4
+          "wowhead_id": 15994,
+          "display_name": "Thorium Widget",
+          "wiki_slug": "Thorium_Widget",
+          "quantity": 2
         }
       ],
       "wowhead_spell_id": 1266940,
@@ -11032,7 +11020,7 @@
           "wowhead_id": 12359,
           "display_name": "Thorium Bar",
           "wiki_slug": "Thorium_Bar",
-          "quantity": 8
+          "quantity": 6
         }
       ],
       "wowhead_spell_id": 1266938,
@@ -11083,7 +11071,7 @@
           "wowhead_id": 12359,
           "display_name": "Thorium Bar",
           "wiki_slug": "Thorium_Bar",
-          "quantity": 3
+          "quantity": 2
         },
         {
           "wowhead_id": 3860,

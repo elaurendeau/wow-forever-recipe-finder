@@ -3322,7 +3322,7 @@
           "wowhead_id": 249409,
           "display_name": "Cerulean Dye",
           "wiki_slug": "Cerulean_Dye",
-          "quantity": 2
+          "quantity": 1
         }
       ],
       "wowhead_spell_id": 1255126,
@@ -3424,7 +3424,7 @@
           "wowhead_id": 249410,
           "display_name": "Sulfuric Acid",
           "wiki_slug": "Sulfuric_Acid",
-          "quantity": 2
+          "quantity": 1
         }
       ],
       "wowhead_spell_id": 1255127,
@@ -4020,7 +4020,7 @@
           "wowhead_id": 249409,
           "display_name": "Cerulean Dye",
           "wiki_slug": "Cerulean_Dye",
-          "quantity": 3
+          "quantity": 1
         }
       ],
       "wowhead_spell_id": 1255117,
@@ -4077,7 +4077,7 @@
           "wowhead_id": 249410,
           "display_name": "Sulfuric Acid",
           "wiki_slug": "Sulfuric_Acid",
-          "quantity": 3
+          "quantity": 2
         }
       ],
       "wowhead_spell_id": 1255118,
@@ -4849,7 +4849,7 @@
           "wowhead_id": 249409,
           "display_name": "Cerulean Dye",
           "wiki_slug": "Cerulean_Dye",
-          "quantity": 4
+          "quantity": 1
         }
       ],
       "wowhead_spell_id": 1255105,
@@ -4894,7 +4894,7 @@
           "wowhead_id": 249409,
           "display_name": "Cerulean Dye",
           "wiki_slug": "Cerulean_Dye",
-          "quantity": 2
+          "quantity": 1
         }
       ],
       "wowhead_spell_id": 1255111,
@@ -4951,7 +4951,7 @@
           "wowhead_id": 249410,
           "display_name": "Sulfuric Acid",
           "wiki_slug": "Sulfuric_Acid",
-          "quantity": 4
+          "quantity": 2
         }
       ],
       "wowhead_spell_id": 1255106,
@@ -5547,7 +5547,7 @@
           "wowhead_id": 249409,
           "display_name": "Cerulean Dye",
           "wiki_slug": "Cerulean_Dye",
-          "quantity": 6
+          "quantity": 1
         }
       ],
       "wowhead_spell_id": 1255098,
@@ -5604,7 +5604,7 @@
           "wowhead_id": 249410,
           "display_name": "Sulfuric Acid",
           "wiki_slug": "Sulfuric_Acid",
-          "quantity": 6
+          "quantity": 3
         }
       ],
       "wowhead_spell_id": 1255099,
@@ -6451,7 +6451,7 @@
           "wowhead_id": 249409,
           "display_name": "Cerulean Dye",
           "wiki_slug": "Cerulean_Dye",
-          "quantity": 3
+          "quantity": 1
         }
       ],
       "wowhead_spell_id": 1255089,
@@ -6508,7 +6508,7 @@
           "wowhead_id": 249409,
           "display_name": "Cerulean Dye",
           "wiki_slug": "Cerulean_Dye",
-          "quantity": 8
+          "quantity": 1
         }
       ],
       "wowhead_spell_id": 1255083,
@@ -6655,7 +6655,7 @@
           "wowhead_id": 249410,
           "display_name": "Sulfuric Acid",
           "wiki_slug": "Sulfuric_Acid",
-          "quantity": 8
+          "quantity": 4
         }
       ],
       "wowhead_spell_id": 1255084,
@@ -9485,7 +9485,7 @@
           "wowhead_id": 7070,
           "display_name": "Elemental Water",
           "wiki_slug": "Elemental_Water",
-          "quantity": 2
+          "quantity": 1
         },
         {
           "wowhead_id": 249427,
@@ -9548,7 +9548,7 @@
           "wowhead_id": 7069,
           "display_name": "Elemental Air",
           "wiki_slug": "Elemental_Air",
-          "quantity": 2
+          "quantity": 1
         },
         {
           "wowhead_id": 249427,
@@ -9726,7 +9726,7 @@
           "wowhead_id": 7067,
           "display_name": "Elemental Earth",
           "wiki_slug": "Elemental_Earth",
-          "quantity": 2
+          "quantity": 1
         },
         {
           "wowhead_id": 249427,
@@ -11455,7 +11455,7 @@
           "wowhead_id": 7070,
           "display_name": "Elemental Water",
           "wiki_slug": "Elemental_Water",
-          "quantity": 3
+          "quantity": 1
         },
         {
           "wowhead_id": 249427,
@@ -11518,7 +11518,7 @@
           "wowhead_id": 7070,
           "display_name": "Elemental Water",
           "wiki_slug": "Elemental_Water",
-          "quantity": 3
+          "quantity": 1
         },
         {
           "wowhead_id": 249427,
@@ -11581,7 +11581,7 @@
           "wowhead_id": 7069,
           "display_name": "Elemental Air",
           "wiki_slug": "Elemental_Air",
-          "quantity": 3
+          "quantity": 1
         },
         {
           "wowhead_id": 249427,
@@ -11730,7 +11730,7 @@
           "wowhead_id": 7067,
           "display_name": "Elemental Earth",
           "wiki_slug": "Elemental_Earth",
-          "quantity": 3
+          "quantity": 1
         },
         {
           "wowhead_id": 249427,
@@ -12526,7 +12526,7 @@
           "wowhead_id": 7070,
           "display_name": "Elemental Water",
           "wiki_slug": "Elemental_Water",
-          "quantity": 4
+          "quantity": 2
         },
         {
           "wowhead_id": 249427,
@@ -12589,7 +12589,7 @@
           "wowhead_id": 7070,
           "display_name": "Elemental Water",
           "wiki_slug": "Elemental_Water",
-          "quantity": 4
+          "quantity": 1
         },
         {
           "wowhead_id": 249427,
@@ -12652,7 +12652,7 @@
           "wowhead_id": 7069,
           "display_name": "Elemental Air",
           "wiki_slug": "Elemental_Air",
-          "quantity": 4
+          "quantity": 1
         },
         {
           "wowhead_id": 249427,
@@ -12760,7 +12760,7 @@
           "wowhead_id": 7067,
           "display_name": "Elemental Earth",
           "wiki_slug": "Elemental_Earth",
-          "quantity": 4
+          "quantity": 2
         },
         {
           "wowhead_id": 249427,
@@ -13575,7 +13575,7 @@
           "wowhead_id": 7070,
           "display_name": "Elemental Water",
           "wiki_slug": "Elemental_Water",
-          "quantity": 6
+          "quantity": 2
         },
         {
           "wowhead_id": 249427,
@@ -13638,7 +13638,7 @@
           "wowhead_id": 7070,
           "display_name": "Elemental Water",
           "wiki_slug": "Elemental_Water",
-          "quantity": 6
+          "quantity": 2
         },
         {
           "wowhead_id": 249427,
@@ -13701,7 +13701,7 @@
           "wowhead_id": 7069,
           "display_name": "Elemental Air",
           "wiki_slug": "Elemental_Air",
-          "quantity": 6
+          "quantity": 2
         },
         {
           "wowhead_id": 249427,
@@ -13809,7 +13809,7 @@
           "wowhead_id": 7067,
           "display_name": "Elemental Earth",
           "wiki_slug": "Elemental_Earth",
-          "quantity": 6
+          "quantity": 2
         },
         {
           "wowhead_id": 249427,
@@ -15293,7 +15293,7 @@
           "wowhead_id": 7070,
           "display_name": "Elemental Water",
           "wiki_slug": "Elemental_Water",
-          "quantity": 4
+          "quantity": 2
         }
       ],
       "wowhead_spell_id": 1255037,
@@ -15350,7 +15350,7 @@
           "wowhead_id": 7070,
           "display_name": "Elemental Water",
           "wiki_slug": "Elemental_Water",
-          "quantity": 8
+          "quantity": 3
         },
         {
           "wowhead_id": 249427,
@@ -15413,7 +15413,7 @@
           "wowhead_id": 7070,
           "display_name": "Elemental Water",
           "wiki_slug": "Elemental_Water",
-          "quantity": 8
+          "quantity": 3
         },
         {
           "wowhead_id": 249427,
@@ -15464,7 +15464,7 @@
           "wowhead_id": 7070,
           "display_name": "Elemental Water",
           "wiki_slug": "Elemental_Water",
-          "quantity": 4
+          "quantity": 2
         }
       ],
       "wowhead_spell_id": 1254988,
@@ -15521,7 +15521,7 @@
           "wowhead_id": 7069,
           "display_name": "Elemental Air",
           "wiki_slug": "Elemental_Air",
-          "quantity": 8
+          "quantity": 3
         },
         {
           "wowhead_id": 249427,
@@ -15572,7 +15572,7 @@
           "wowhead_id": 7069,
           "display_name": "Elemental Air",
           "wiki_slug": "Elemental_Air",
-          "quantity": 4
+          "quantity": 2
         }
       ],
       "wowhead_spell_id": 1254989,
@@ -15758,7 +15758,7 @@
           "wowhead_id": 7067,
           "display_name": "Elemental Earth",
           "wiki_slug": "Elemental_Earth",
-          "quantity": 4
+          "quantity": 2
         }
       ],
       "wowhead_spell_id": 1255038,
@@ -15815,7 +15815,7 @@
           "wowhead_id": 7067,
           "display_name": "Elemental Earth",
           "wiki_slug": "Elemental_Earth",
-          "quantity": 8
+          "quantity": 3
         },
         {
           "wowhead_id": 249427,
